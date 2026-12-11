@@ -1,47 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class RemindersScreen extends StatefulWidget {
   final bool isDark;
-  const RemindersScreen({super.key, required this.isDark});
+  const RemindersScreen({super.key, this.isDark = false});
 
   @override
   State<RemindersScreen> createState() => _RemindersScreenState();
 }
 
 class _RemindersScreenState extends State<RemindersScreen> {
+  bool _enabled = false;
+  int _intervalMinutes = 15;
+  int _reminderType = 0; // 0: الصلاة على النبي، 1: أذكار متنوعة + الصلاة على النبي
+  bool _quietHours = true;
+  bool _fridayReminder = true;
+
+  final FlutterTts _tts = FlutterTts();
   final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
-  final FlutterTts _tts = FlutterTts();
-
-  bool _enabled = false;
-  int _intervalMinutes = 60;
-  bool _quietHours = true;
-  bool _fridaySpecial = true;
-  String _reminderType = 'salawat';
-
-  final Map<String, List<String>> _phrases = {
-    'salawat': [
-      'اللهم صلّ وسلم على نبينا محمد',
-      'صلّوا على الحبيب المصطفى ﷺ',
-      'اللهم صلّ على محمد وعلى آل محمد',
-    ],
-    'mixed': [
-      'سبحان الله وبحمده، سبحان الله العظيم',
-      'لا إله إلا الله وحده لا شريك له',
-      'أستغفر الله العظيم وأتوب إليه',
-      'اللهم صلّ وسلم على نبينا محمد',
-    ],
-  };
 
   @override
   void initState() {
     super.initState();
     _initServices();
-    _loadSettings();
+    _loadPrefs();
   }
 
   Future<void> _initServices() async {
@@ -52,14 +37,15 @@ class _RemindersScreenState extends State<RemindersScreen> {
     await _tts.setSpeechRate(0.45);
   }
 
-  Future<void> _loadSettings() async {
+  Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _enabled = prefs.getBool('rem_enabled') ?? false;
-      _intervalMinutes = prefs.getInt('rem_interval') ?? 60;
+      _intervalMinutes = prefs.getInt('rem_interval') ?? 15;
+      _reminderType = prefs.getInt('rem_type') ?? 0;
       _quietHours = prefs.getBool('rem_quiet') ?? true;
-      _fridaySpecial = prefs.getBool('rem_friday') ?? true;
-      _reminderType = prefs.getString('rem_type') ?? 'salawat';
+      _fridayReminder = prefs.getBool('rem_friday') ?? true;
     });
   }
 
@@ -67,218 +53,226 @@ class _RemindersScreenState extends State<RemindersScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('rem_enabled', _enabled);
     await prefs.setInt('rem_interval', _intervalMinutes);
+    await prefs.setInt('rem_type', _reminderType);
     await prefs.setBool('rem_quiet', _quietHours);
-    await prefs.setBool('rem_friday', _fridaySpecial);
-    await prefs.setString('rem_type', _reminderType);
+    await prefs.setBool('rem_friday', _fridayReminder);
 
-    await _notifications.cancelAll();
-
+    await _notifications.cancel(100);
     if (_enabled) {
-      final androidPlugin =
-          _notifications.resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
-      await androidPlugin?.requestNotificationsPermission();
-
-      final list = _phrases[_reminderType]!;
-      final isFriday = DateTime.now().weekday == DateTime.friday;
-      final body = (_fridaySpecial && isFriday)
-          ? 'جمعة مباركة — أكثروا من الصلاة على النبي ﷺ'
-          : list.first;
-
-      const androidDetails = AndroidNotificationDetails(
-        'dhikr_channel',
-        'تذكير الأذكار والصلاة على النبي',
-        channelDescription: 'تنبيهات دورية لذكر الله والصلاة على النبي ﷺ',
-        importance: Importance.high,
-        priority: Priority.high,
-        playSound: true,
-      );
-
-      await _notifications.periodicallyShowWithDuration(
-        100,
-        'تذكير بذكر الله',
-        body,
-        Duration(minutes: _intervalMinutes),
-        const NotificationDetails(android: androidDetails),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      );
+      final body = _reminderType == 0
+          ? 'اللهم صلِّ وسلم على نبينا محمد ﷺ'
+          : 'سبحان الله وبحمده، اللهم صلِّ على نبينا محمد ﷺ';
+      try {
+        await _notifications.periodicallyShow(
+          100,
+          'تذكير بالذكر',
+          body,
+          RepeatInterval.hourly,
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'dhikr_reminders_channel',
+              'تنبيهات الأذكار',
+              channelDescription: 'تذكير دوري بالصلاة على النبي والأذكار',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      } catch (_) {}
     }
   }
 
-  Future<void> _testNow() async {
-    final list = _phrases[_reminderType]!;
-    final phrase = list[DateTime.now().second % list.length];
+  Future<void> _testVoice() async {
+    final text = _reminderType == 0
+        ? 'اللهم صل وسلم على نبينا محمد'
+        : 'سبحان الله وبحمده، سبحان الله العظيم، اللهم صل وسلم على نبينا محمد';
+    await _tts.speak(text);
+  }
 
-    final androidPlugin =
-        _notifications.resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
-    await androidPlugin?.requestNotificationsPermission();
-
-    const androidDetails = AndroidNotificationDetails(
-      'dhikr_channel',
-      'تذكير الأذكار والصلاة على النبي',
-      importance: Importance.high,
-      priority: Priority.high,
-      playSound: true,
-    );
-
-    await _notifications.show(
-      101,
-      'تذكير بذكر الله',
-      phrase,
-      const NotificationDetails(android: androidDetails),
-    );
-
-    await _tts.speak(phrase);
+  @override
+  void dispose() {
+    _tts.stop();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final cardColor = widget.isDark ? const Color(0xFF1E293B) : Colors.white;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final cardColor = dark ? const Color(0xFF2D1411) : Colors.white;
+    final textColor = dark ? const Color(0xFFF5ECE9) : const Color(0xFF2B120F);
+    final subTextColor = dark ? Colors.white70 : Colors.black54;
+    const goldColor = Color(0xFFC59B6D);
+
+    final intervals = [
+      {'label': '15 دقيقة', 'value': 15},
+      {'label': '30 دقيقة', 'value': 30},
+      {'label': 'ساعة', 'value': 60},
+      {'label': '3 ساعات', 'value': 180},
+    ];
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(18),
-          ),
+        Card(
+          color: cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: SwitchListTile(
-            contentPadding: EdgeInsets.zero,
+            activeColor: goldColor,
             title: Text(
               'تفعيل التذكير الدوري',
-              style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 17),
+              style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
             ),
             subtitle: Text(
               'إرسال تنبيه دوري بالصلاة على النبي ﷺ وذكر الله',
-              style: GoogleFonts.cairo(fontSize: 13),
+              style: TextStyle(color: subTextColor, fontSize: 13),
             ),
             value: _enabled,
-            activeColor: const Color(0xFF10B981),
-            onChanged: (val) {
+            onChanged: (val) async {
               setState(() => _enabled = val);
-              _saveAndApply();
+              await _saveAndApply();
             },
           ),
         ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'تكرار التنبيه كل:',
-                style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                children: [
-                  _intervalChip(15, '15 دقيقة'),
-                  _intervalChip(30, '30 دقيقة'),
-                  _intervalChip(60, 'ساعة'),
-                  _intervalChip(180, '3 ساعات'),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'نوع التذكير:',
-                style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              RadioListTile<String>(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('الصلاة على النبي ﷺ'),
-                value: 'salawat',
-                groupValue: _reminderType,
-                onChanged: (val) {
-                  setState(() => _reminderType = val!);
-                  _saveAndApply();
-                },
-              ),
-              RadioListTile<String>(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('أذكار متنوعة + الصلاة على النبي ﷺ'),
-                value: 'mixed',
-                groupValue: _reminderType,
-                onChanged: (val) {
-                  setState(() => _reminderType = val!);
-                  _saveAndApply();
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Column(
-            children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('ساعات الهدوء (11م - 5ص)',
-                    style: GoogleFonts.cairo(fontWeight: FontWeight.w600)),
-                value: _quietHours,
-                activeColor: const Color(0xFF10B981),
-                onChanged: (val) {
-                  setState(() => _quietHours = val);
-                  _saveAndApply();
-                },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('تذكير خاص ليوم الجمعة',
-                    style: GoogleFonts.cairo(fontWeight: FontWeight.w600)),
-                value: _fridaySpecial,
-                activeColor: const Color(0xFF10B981),
-                onChanged: (val) {
-                  setState(() => _fridaySpecial = val);
-                  _saveAndApply();
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        ElevatedButton.icon(
-          onPressed: _testNow,
-          icon: const Icon(Icons.volume_up),
-          label: Text(
-            'تجربة التنبيه الصوتي الآن',
-            style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 16),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF059669),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+        const SizedBox(height: 12),
+        Card(
+          color: cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'تكرار التنبيه كل:',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: intervals.map((item) {
+                    final val = item['value'] as int;
+                    final label = item['label'] as String;
+                    final selected = _intervalMinutes == val;
+                    return ChoiceChip(
+                      label: Text(
+                        label,
+                        style: TextStyle(
+                          color: selected ? Colors.white : textColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      selected: selected,
+                      selectedColor: primaryColor,
+                      backgroundColor: dark
+                          ? const Color(0xFF1A0A08)
+                          : const Color(0xFFF7F1EF),
+                      onSelected: (_) async {
+                        setState(() => _intervalMinutes = val);
+                        await _saveAndApply();
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'نوع التذكير:',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                RadioListTile<int>(
+                  activeColor: goldColor,
+                  value: 0,
+                  groupValue: _reminderType,
+                  title: Text(
+                    'الصلاة على النبي ﷺ',
+                    style: TextStyle(color: textColor),
+                  ),
+                  onChanged: (val) async {
+                    if (val == null) return;
+                    setState(() => _reminderType = val);
+                    await _saveAndApply();
+                  },
+                ),
+                RadioListTile<int>(
+                  activeColor: goldColor,
+                  value: 1,
+                  groupValue: _reminderType,
+                  title: Text(
+                    'أذكار متنوعة + الصلاة على النبي ﷺ',
+                    style: TextStyle(color: textColor),
+                  ),
+                  onChanged: (val) async {
+                    if (val == null) return;
+                    setState(() => _reminderType = val);
+                    await _saveAndApply();
+                  },
+                ),
+              ],
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        Card(
+          color: cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Column(
+            children: [
+              SwitchListTile(
+                activeColor: goldColor,
+                title: Text(
+                  'ساعات الهدوء (11م - 5ص)',
+                  style: TextStyle(color: textColor),
+                ),
+                value: _quietHours,
+                onChanged: (val) async {
+                  setState(() => _quietHours = val);
+                  await _saveAndApply();
+                },
+              ),
+              Divider(height: 1, color: subTextColor.withOpacity(0.2)),
+              SwitchListTile(
+                activeColor: goldColor,
+                title: Text(
+                  'تذكير خاص ليوم الجمعة',
+                  style: TextStyle(color: textColor),
+                ),
+                value: _fridayReminder,
+                onChanged: (val) async {
+                  setState(() => _fridayReminder = val);
+                  await _saveAndApply();
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: primaryColor,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: _testVoice,
+          icon: const Icon(Icons.volume_up),
+          label: const Text(
+            'تجربة التنبيه الصوتي الآن',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+        ),
       ],
-    );
-  }
-
-  Widget _intervalChip(int minutes, String label) {
-    final selected = _intervalMinutes == minutes;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) {
-        setState(() => _intervalMinutes = minutes);
-        _saveAndApply();
-      },
     );
   }
 }
