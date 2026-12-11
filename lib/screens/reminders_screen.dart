@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:hijri/hijri_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
 
 class RemindersScreen extends StatefulWidget {
   final bool isDark;
@@ -14,9 +17,13 @@ class RemindersScreen extends StatefulWidget {
 class _RemindersScreenState extends State<RemindersScreen> {
   bool _enabled = false;
   int _intervalMinutes = 15;
-  int _reminderType = 0; // 0: الصلاة على النبي، 1: أذكار متنوعة + الصلاة على النبي
+  int _reminderType = 0;
   bool _quietHours = true;
   bool _fridayReminder = true;
+
+  bool _monThuFasting = false;
+  bool _whiteDaysFasting = false;
+  bool _kahfFriday = false;
 
   final FlutterTts _tts = FlutterTts();
   final FlutterLocalNotificationsPlugin _notifications =
@@ -30,6 +37,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
   }
 
   Future<void> _initServices() async {
+    try {
+      tz.initializeTimeZones();
+    } catch (_) {}
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const initSettings = InitializationSettings(android: androidInit);
     await _notifications.initialize(initSettings);
@@ -46,7 +56,20 @@ class _RemindersScreenState extends State<RemindersScreen> {
       _reminderType = prefs.getInt('rem_type') ?? 0;
       _quietHours = prefs.getBool('rem_quiet') ?? true;
       _fridayReminder = prefs.getBool('rem_friday') ?? true;
+      _monThuFasting = prefs.getBool('sunnah_mon_thu') ?? false;
+      _whiteDaysFasting = prefs.getBool('sunnah_white_days') ?? false;
+      _kahfFriday = prefs.getBool('sunnah_kahf') ?? false;
     });
+  }
+
+  tz.TZDateTime _nextWeekdayTime(int weekday, int hour, int minute) {
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduled =
+        tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+    while (scheduled.weekday != weekday || !scheduled.isAfter(now)) {
+      scheduled = scheduled.add(const Duration(days: 1));
+    }
+    return scheduled;
   }
 
   Future<void> _saveAndApply() async {
@@ -56,6 +79,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
     await prefs.setInt('rem_type', _reminderType);
     await prefs.setBool('rem_quiet', _quietHours);
     await prefs.setBool('rem_friday', _fridayReminder);
+    await prefs.setBool('sunnah_mon_thu', _monThuFasting);
+    await prefs.setBool('sunnah_white_days', _whiteDaysFasting);
+    await prefs.setBool('sunnah_kahf', _kahfFriday);
 
     await _notifications.cancel(100);
     if (_enabled) {
@@ -80,6 +106,101 @@ class _RemindersScreenState extends State<RemindersScreen> {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         );
       } catch (_) {}
+    }
+
+    await _scheduleSunnahNotifications();
+  }
+
+  Future<void> _scheduleSunnahNotifications() async {
+    for (int id = 301; id <= 315; id++) {
+      await _notifications.cancel(id);
+    }
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'sunnah_channel',
+        'منبه السنن والصيام',
+        channelDescription: 'تذكير بصيام الإثنين والخميس والأيام البيض والجمعة',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+    );
+
+    if (_monThuFasting) {
+      try {
+        await _notifications.zonedSchedule(
+          301,
+          'تذكير بصيام الإثنين',
+          'غداً الإثنين، نذكّرك بفضل صيام التطوع',
+          _nextWeekdayTime(DateTime.sunday, 20, 0),
+          details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        );
+        await _notifications.zonedSchedule(
+          302,
+          'تذكير بصيام الخميس',
+          'غداً الخميس، تُرفع فيه الأعمال فأحب أن يُرفع عملي وأنا صائم',
+          _nextWeekdayTime(DateTime.wednesday, 20, 0),
+          details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        );
+      } catch (_) {}
+    }
+
+    if (_kahfFriday) {
+      try {
+        await _notifications.zonedSchedule(
+          303,
+          'جمعة مباركة',
+          'لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ',
+          _nextWeekdayTime(DateTime.friday, 9, 0),
+          details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        );
+      } catch (_) {}
+    }
+
+    if (_whiteDaysFasting) {
+      final now = DateTime.now();
+      int scheduledCount = 0;
+      for (int i = 0; i < 32 && scheduledCount < 3; i++) {
+        final date = now.add(Duration(days: i));
+        final hijri = HijriCalendar.fromDate(date);
+        if (hijri.hDay == 12 || hijri.hDay == 13 || hijri.hDay == 14) {
+          final targetTime = tz.TZDateTime(
+            tz.local,
+            date.year,
+            date.month,
+            date.day,
+            20,
+            0,
+          );
+          if (targetTime.isAfter(tz.TZDateTime.now(tz.local))) {
+            try {
+              await _notifications.zonedSchedule(
+                310 + scheduledCount,
+                'تذكير بصيام الأيام البيض',
+                'غداً ${hijri.hDay + 1} ${hijri.longMonthName}، من الأيام البيض المباركة',
+                targetTime,
+                details,
+                androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+                uiLocalNotificationDateInterpretation:
+                    UILocalNotificationDateInterpretation.absoluteTime,
+              );
+              scheduledCount++;
+            } catch (_) {}
+          }
+        }
+      }
     }
   }
 
@@ -227,6 +348,79 @@ class _RemindersScreenState extends State<RemindersScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'منبّه السنن والصيام',
+                    style: TextStyle(
+                      color: goldColor,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+              SwitchListTile(
+                activeColor: goldColor,
+                title: Text(
+                  'صيام الإثنين والخميس',
+                  style: TextStyle(color: textColor),
+                ),
+                subtitle: Text(
+                  'تنبيه مساء الأحد والأربعاء الساعة 8:00 م',
+                  style: TextStyle(color: subTextColor, fontSize: 12),
+                ),
+                value: _monThuFasting,
+                onChanged: (val) async {
+                  setState(() => _monThuFasting = val);
+                  await _saveAndApply();
+                },
+              ),
+              Divider(height: 1, color: subTextColor.withOpacity(0.15)),
+              SwitchListTile(
+                activeColor: goldColor,
+                title: Text(
+                  'صيام الأيام البيض (13-14-15 هـ)',
+                  style: TextStyle(color: textColor),
+                ),
+                subtitle: Text(
+                  'تنبيه تلقائي حسب التقويم الهجري',
+                  style: TextStyle(color: subTextColor, fontSize: 12),
+                ),
+                value: _whiteDaysFasting,
+                onChanged: (val) async {
+                  setState(() => _whiteDaysFasting = val);
+                  await _saveAndApply();
+                },
+              ),
+              Divider(height: 1, color: subTextColor.withOpacity(0.15)),
+              SwitchListTile(
+                activeColor: goldColor,
+                title: Text(
+                  'سورة الكهف يوم الجمعة',
+                  style: TextStyle(color: textColor),
+                ),
+                subtitle: Text(
+                  'تنبيه كل جمعة الساعة 9:00 صباحاً',
+                  style: TextStyle(color: subTextColor, fontSize: 12),
+                ),
+                value: _kahfFriday,
+                onChanged: (val) async {
+                  setState(() => _kahfFriday = val);
+                  await _saveAndApply();
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          color: cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Column(
+            children: [
               SwitchListTile(
                 activeColor: goldColor,
                 title: Text(
@@ -239,7 +433,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
                   await _saveAndApply();
                 },
               ),
-              Divider(height: 1, color: subTextColor.withOpacity(0.2)),
+              Divider(height: 1, color: subTextColor.withOpacity(0.15)),
               SwitchListTile(
                 activeColor: goldColor,
                 title: Text(
