@@ -29,10 +29,15 @@ jobs:
       - name: Generate Android project files
         run: |
           flutter create --platforms=android --org com.example --project-name tasbih_app .
-          mkdir -p android/app/src/main/res/drawable
-          cp assets/ic_launcher.xml android/app/src/main/res/drawable/ic_launcher.xml
+          if [ -f assets/ic_launcher.xml ]; then
+            mkdir -p android/app/src/main/res/drawable
+            cp assets/ic_launcher.xml android/app/src/main/res/drawable/ic_launcher.xml
+            sed -i 's/android:icon="@mipmap\/ic_launcher"/android:icon="@drawable\/ic_launcher"/' android/app/src/main/AndroidManifest.xml
+          fi
           sed -i 's/android:label="[^"]*"/android:label="المسبحة الإلكترونية"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/android:icon="@mipmap\/ic_launcher"/android:icon="@drawable\/ic_launcher"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/<application/<uses-permission android:name="android.permission.POST_NOTIFICATIONS"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/compileOptions {/compileOptions {\n        coreLibraryDesugaringEnabled true/' android/app/build.gradle
+          echo -e "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}" >> android/app/build.gradle
 
       - name: Install dependencies
         run: flutter pub get
