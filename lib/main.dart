@@ -53,42 +53,93 @@ class _TasbihAppState extends State<TasbihApp> {
   @override
   Widget build(BuildContext context) {
     const primaryMaroon = Color(0xFF823329);
+    const darkModeMaroon = Color(0xFFA84A3E);
     const creamBg = Color(0xFFEADEDA);
     const goldAccent = Color(0xFFC59B6D);
+    const lightText = Color(0xFF2B120F);
+    const darkText = Color(0xFFF5ECE9);
+
+    final cairoFontFamily = GoogleFonts.cairo().fontFamily;
 
     final lightTheme = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: cairoFontFamily,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryMaroon,
         primary: primaryMaroon,
+        onPrimary: Colors.white,
         secondary: goldAccent,
+        surface: Colors.white,
+        onSurface: lightText,
         brightness: Brightness.light,
       ),
       scaffoldBackgroundColor: creamBg,
-      textTheme: GoogleFonts.cairoTextTheme(),
-      appBarTheme: const AppBarTheme(
+      textTheme: GoogleFonts.cairoTextTheme(ThemeData.light().textTheme).apply(
+        bodyColor: lightText,
+        displayColor: lightText,
+      ),
+      appBarTheme: AppBarTheme(
         backgroundColor: primaryMaroon,
         foregroundColor: Colors.white,
         centerTitle: true,
+        titleTextStyle: GoogleFonts.cairo(
+          fontSize: 20,
+          fontWeight: FontWeight.bold,
+          color: Colors.white,
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFFF7F1EF),
+        indicatorColor: primaryMaroon.withOpacity(0.15),
+        labelTextStyle: WidgetStateProperty.all(
+          GoogleFonts.cairo(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: lightText,
+          ),
+        ),
       ),
     );
 
     final darkTheme = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: cairoFontFamily,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryMaroon,
-        primary: primaryMaroon,
+        primary: darkModeMaroon,
+        onPrimary: Colors.white,
         secondary: goldAccent,
+        surface: const Color(0xFF2D1411),
+        onSurface: darkText,
         brightness: Brightness.dark,
       ),
       scaffoldBackgroundColor: const Color(0xFF1A0A08),
-      textTheme: GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF2D1411),
-        foregroundColor: creamBg,
+      textTheme: GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme).apply(
+        bodyColor: darkText,
+        displayColor: darkText,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: const Color(0xFF2D1411),
+        foregroundColor: darkText,
         centerTitle: true,
+        titleTextStyle: GoogleFonts.cairo(
+          fontSize: 20,
+          fontWeight: FontWeight.bold,
+          color: darkText,
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFF230E0C),
+        indicatorColor: goldAccent.withOpacity(0.25),
+        labelTextStyle: WidgetStateProperty.all(
+          GoogleFonts.cairo(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: darkText,
+          ),
+        ),
       ),
     );
 
@@ -263,7 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         isSelected
                             ? Icons.check_circle
                             : Icons.radio_button_unchecked,
-                        color: const Color(0xFF823329),
+                        color: const Color(0xFFC59B6D),
                       ),
                       title: Text(item['text'] as String),
                       trailing: Text('${_dhikrCounts[item['text']] ?? 0}'),
@@ -426,7 +477,16 @@ class _HomeScreenState extends State<HomeScreen> {
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 5),
                 child: ChoiceChip(
-                  label: Text(val == 0 ? 'مفتوح' : '$val'),
+                  label: Text(
+                    val == 0 ? 'مفتوح' : '$val',
+                    style: TextStyle(
+                      color: selected
+                          ? Colors.white
+                          : (isDark ? const Color(0xFFF5ECE9) : const Color(0xFF2B120F)),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  selectedColor: primaryColor,
                   selected: selected,
                   onSelected: (_) => setState(() => _target = val),
                 ),
@@ -644,8 +704,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _drawerItem(int index, String title, IconData icon) {
+    final iconColor = widget.isDark
+        ? const Color(0xFFC59B6D)
+        : const Color(0xFF823329);
     return ListTile(
-      leading: Icon(icon, color: const Color(0xFF823329)),
+      leading: Icon(icon, color: iconColor),
       title: Text(title),
       selected: _selectedPage == index,
       onTap: () {
