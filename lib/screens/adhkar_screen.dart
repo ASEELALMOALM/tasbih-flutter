@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
+import '../widgets/share_card_sheet.dart';
 
 class AdhkarScreen extends StatefulWidget {
   const AdhkarScreen({super.key});
@@ -24,6 +24,8 @@ class _AdhkarScreenState extends State<AdhkarScreen>
     'النوم',
     'الاستيقاظ',
     'بعد الصلاة',
+    'الرقية الشرعية',
+    'أذكار متنوعة',
   ];
 
   List<dynamic> get _allCategories => const [
@@ -32,6 +34,8 @@ class _AdhkarScreenState extends State<AdhkarScreen>
         AppData.sleepAdhkar,
         AppData.wakeupAdhkar,
         AppData.afterPrayerAdhkar,
+        AppData.ruqyahAdhkar,
+        AppData.dailyLifeAdhkar,
       ];
 
   @override
@@ -87,7 +91,7 @@ class _AdhkarScreenState extends State<AdhkarScreen>
             controller: _tabController,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            labelColor: primaryColor,
+            labelColor: isDark ? const Color(0xFFC59B6D) : primaryColor,
             unselectedLabelColor: isDark ? Colors.white60 : Colors.black54,
             indicatorColor: const Color(0xFFC59B6D),
             indicatorWeight: 3,
@@ -248,7 +252,11 @@ class _AdhkarScreenState extends State<AdhkarScreen>
                                     ),
                                     IconButton(
                                       icon: const Icon(Icons.share, size: 19),
-                                      onPressed: () => Share.share(text),
+                                      onPressed: () => ShareCardSheet.show(
+                                        context,
+                                        title: _tabTitles[tabIdx],
+                                        body: text,
+                                      ),
                                     ),
                                   ],
                                 ),
