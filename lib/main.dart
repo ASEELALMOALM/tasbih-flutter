@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data/app_data.dart';
 import 'screens/adhkar_screen.dart';
 import 'screens/duas_screen.dart';
+import 'screens/reminders_screen.dart';
+
 
 void main() {
   runApp(const TasbihApp());
@@ -243,6 +245,8 @@ class _HomeScreenState extends State<HomeScreen>
       bodyContent = AdhkarScreen(isDark: isDark);
     } else if (_selectedPage == 2) {
       bodyContent = DuasScreen(isDark: isDark);
+          } else {
+      bodyContent = RemindersScreen(isDark: isDark);
     } else {
       bodyContent = Center(
         child: Padding(
