@@ -7,6 +7,8 @@ import 'data/app_data.dart';
 import 'screens/adhkar_screen.dart';
 import 'screens/duas_screen.dart';
 import 'screens/reminders_screen.dart';
+import 'screens/splash_screen.dart';
+import 'screens/stats_screen.dart';
 
 void main() {
   runApp(const TasbihApp());
@@ -20,7 +22,7 @@ class TasbihApp extends StatefulWidget {
 }
 
 class _TasbihAppState extends State<TasbihApp> {
-  bool _isDark = true;
+  bool _isDark = false;
 
   @override
   void initState() {
@@ -30,7 +32,7 @@ class _TasbihAppState extends State<TasbihApp> {
 
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    setState(() => _isDark = prefs.getBool('isDark') ?? true);
+    setState(() => _isDark = prefs.getBool('isDark') ?? false);
   }
 
   Future<void> _toggleTheme() async {
@@ -41,42 +43,58 @@ class _TasbihAppState extends State<TasbihApp> {
 
   @override
   Widget build(BuildContext context) {
+    const primaryMaroon = Color(0xFF823329);
+    const warmCream = Color(0xFFEADEDA);
+    final cairoFamily = GoogleFonts.cairo().fontFamily;
+
     final lightTheme = ThemeData(
       brightness: Brightness.light,
-      scaffoldBackgroundColor: const Color(0xFFF1F5F9),
+      fontFamily: cairoFamily,
+      scaffoldBackgroundColor: warmCream,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF059669),
+        seedColor: primaryMaroon,
+        primary: primaryMaroon,
+        surface: const Color(0xFFF7F1EF),
         brightness: Brightness.light,
       ),
-      textTheme: GoogleFonts.cairoTextTheme(ThemeData.light().textTheme),
+      textTheme: GoogleFonts.cairoTextTheme(ThemeData.light().textTheme).apply(
+        bodyColor: const Color(0xFF2B110E),
+        displayColor: const Color(0xFF2B110E),
+      ),
       appBarTheme: AppBarTheme(
-        backgroundColor: const Color(0xFF059669),
-        foregroundColor: Colors.white,
+        backgroundColor: primaryMaroon,
+        foregroundColor: warmCream,
         centerTitle: true,
         titleTextStyle: GoogleFonts.cairo(
           fontSize: 20,
           fontWeight: FontWeight.bold,
-          color: Colors.white,
+          color: warmCream,
         ),
       ),
     );
 
     final darkTheme = ThemeData(
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF0F172A),
+      fontFamily: cairoFamily,
+      scaffoldBackgroundColor: const Color(0xFF1A0B09),
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF10B981),
+        seedColor: primaryMaroon,
+        primary: warmCream,
+        surface: const Color(0xFF2D1411),
         brightness: Brightness.dark,
       ),
-      textTheme: GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme),
+      textTheme: GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme).apply(
+        bodyColor: warmCream,
+        displayColor: warmCream,
+      ),
       appBarTheme: AppBarTheme(
-        backgroundColor: const Color(0xFF1E293B),
-        foregroundColor: const Color(0xFF34D399),
+        backgroundColor: const Color(0xFF2D1411),
+        foregroundColor: warmCream,
         centerTitle: true,
         titleTextStyle: GoogleFonts.cairo(
           fontSize: 20,
           fontWeight: FontWeight.bold,
-          color: const Color(0xFF34D399),
+          color: warmCream,
         ),
       ),
     );
@@ -89,7 +107,9 @@ class _TasbihAppState extends State<TasbihApp> {
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
       home: Directionality(
         textDirection: TextDirection.rtl,
-        child: HomeScreen(isDark: _isDark, onToggleTheme: _toggleTheme),
+        child: SplashScreen(
+          nextScreen: HomeScreen(isDark: _isDark, onToggleTheme: _toggleTheme),
+        ),
       ),
     );
   }
@@ -109,8 +129,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with SingleTickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
+  List<String> _tasbihItems = List.from(AppData.tasbihList);
   Map<String, int> _dhikrCounts = {};
   int _totalCount = 0;
   int _todayCount = 0;
@@ -118,10 +138,12 @@ class _HomeScreenState extends State<HomeScreen>
   int _dhikrIndex = 0;
   int _target = 33;
   bool _tapAnywhere = false;
+  bool _clickSound = true;
   int _selectedPage = 0;
 
   late AnimationController _animController;
   late Animation<double> _scaleAnimation;
+  late AnimationController _pulseController;
 
   @override
   void initState() {
@@ -133,12 +155,17 @@ class _HomeScreenState extends State<HomeScreen>
     _scaleAnimation = Tween<double>(begin: 1.0, end: 0.92).animate(
       CurvedAnimation(parent: _animController, curve: Curves.easeInOut),
     );
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    );
     _loadData();
   }
 
   @override
   void dispose() {
     _animController.dispose();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -150,6 +177,7 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _loadData() async {
     final prefs = await SharedPreferences.getInstance();
     final countsStr = prefs.getString('dhikr_counts');
+    final customTasbih = prefs.getStringList('custom_tasbih');
     final savedDate = prefs.getString('last_date');
     final today = _todayKey();
 
@@ -161,6 +189,9 @@ class _HomeScreenState extends State<HomeScreen>
     }
 
     setState(() {
+      if (customTasbih != null && customTasbih.isNotEmpty) {
+        _tasbihItems = [...AppData.tasbihList, ...customTasbih];
+      }
       if (countsStr != null) {
         final Map<String, dynamic> decoded = jsonDecode(countsStr);
         _dhikrCounts = decoded.map((k, v) => MapEntry(k, v as int));
@@ -168,9 +199,10 @@ class _HomeScreenState extends State<HomeScreen>
       _totalCount = prefs.getInt('totalCount') ?? 0;
       _todayCount = todayCount;
       _streakDays = streak;
-      _dhikrIndex = prefs.getInt('dhikrIndex') ?? 0;
+      _dhikrIndex = (prefs.getInt('dhikrIndex') ?? 0) % _tasbihItems.length;
       _target = prefs.getInt('target') ?? 33;
       _tapAnywhere = prefs.getBool('tapAnywhere') ?? false;
+      _clickSound = prefs.getBool('clickSound') ?? true;
     });
   }
 
@@ -184,13 +216,60 @@ class _HomeScreenState extends State<HomeScreen>
     await prefs.setInt('dhikrIndex', _dhikrIndex);
     await prefs.setInt('target', _target);
     await prefs.setBool('tapAnywhere', _tapAnywhere);
+    await prefs.setBool('clickSound', _clickSound);
   }
 
-  String get _currentDhikr => AppData.tasbihList[_dhikrIndex];
+  Future<void> _addCustomTasbih() async {
+    final ctrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('إضافة ذكر للمسبحة',
+              style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+          content: TextField(
+            controller: ctrl,
+            decoration: const InputDecoration(
+              labelText: 'اكتب الذكر هنا',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final text = ctrl.text.trim();
+                if (text.isEmpty) return;
+                final prefs = await SharedPreferences.getInstance();
+                final custom = prefs.getStringList('custom_tasbih') ?? [];
+                custom.add(text);
+                await prefs.setStringList('custom_tasbih', custom);
+                setState(() {
+                  _tasbihItems.add(text);
+                  _dhikrIndex = _tasbihItems.length - 1;
+                });
+                _saveData();
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('إضافة'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String get _currentDhikr => _tasbihItems[_dhikrIndex];
   int get _currentCount => _dhikrCounts[_currentDhikr] ?? 0;
 
   void _increment() {
     _animController.forward().then((_) => _animController.reverse());
+    _pulseController.forward(from: 0);
+    if (_clickSound) SystemSound.play(SystemSoundType.click);
     setState(() {
       _dhikrCounts[_currentDhikr] = _currentCount + 1;
       _totalCount++;
@@ -204,10 +283,13 @@ class _HomeScreenState extends State<HomeScreen>
           content: Text(
             'ما شاء الله! أتممت $_target تسبيحة',
             textAlign: TextAlign.center,
-            style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
+            style: GoogleFonts.cairo(
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFFEADEDA),
+            ),
           ),
           duration: const Duration(seconds: 2),
-          backgroundColor: const Color(0xFF059669),
+          backgroundColor: const Color(0xFF823329),
         ),
       );
     } else {
@@ -222,28 +304,43 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _nextDhikr() {
-    setState(() => _dhikrIndex = (_dhikrIndex + 1) % AppData.tasbihList.length);
+    setState(() => _dhikrIndex = (_dhikrIndex + 1) % _tasbihItems.length);
     _saveData();
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = widget.isDark;
-    final cardColor = isDark ? const Color(0xFF1E293B) : Colors.white;
+    const primaryMaroon = Color(0xFF823329);
+    const warmCream = Color(0xFFEADEDA);
+    const mutedGold = Color(0xFFC59B6D);
+    final cardColor =
+        isDark ? const Color(0xFF2D1411) : const Color(0xFFF7F1EF);
+
     final titles = [
       'المسبحة الإلكترونية',
       'أذكار الصباح والمساء',
       'الأدعية وأدعيتي',
+      'الإحصائيات',
       'التنبيهات الصوتية',
     ];
 
     Widget bodyContent;
     if (_selectedPage == 0) {
-      bodyContent = _buildTasbihView(isDark, cardColor);
+      bodyContent = _buildTasbihView(
+          isDark, cardColor, primaryMaroon, warmCream, mutedGold);
     } else if (_selectedPage == 1) {
       bodyContent = AdhkarScreen(isDark: isDark);
     } else if (_selectedPage == 2) {
       bodyContent = DuasScreen(isDark: isDark);
+    } else if (_selectedPage == 3) {
+      bodyContent = StatsScreen(
+        isDark: isDark,
+        todayCount: _todayCount,
+        totalCount: _totalCount,
+        streakDays: _streakDays,
+        dhikrCounts: _dhikrCounts,
+      );
     } else {
       bodyContent = RemindersScreen(isDark: isDark);
     }
@@ -260,14 +357,14 @@ class _HomeScreenState extends State<HomeScreen>
         ],
       ),
       drawer: Drawer(
-        backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF1A0B09) : warmCream,
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             DrawerHeader(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color(0xFF059669), Color(0xFF0F766E)],
+                  colors: [Color(0xFF823329), Color(0xFF5A211A)],
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
                 ),
@@ -276,43 +373,89 @@ class _HomeScreenState extends State<HomeScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  const Icon(Icons.mosque, color: Colors.white, size: 38),
+                  const Icon(Icons.mosque, color: mutedGold, size: 38),
                   const SizedBox(height: 8),
                   Text(
                     'المسبحة الإلكترونية',
                     style: GoogleFonts.cairo(
-                      color: Colors.white,
+                      color: warmCream,
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   Text(
                     'اليوم: $_todayCount  •  السلسلة: $_streakDays يوم',
-                    style: GoogleFonts.cairo(color: Colors.white70, fontSize: 13),
+                    style: GoogleFonts.cairo(
+                      color: warmCream.withOpacity(0.8),
+                      fontSize: 13,
+                    ),
                   ),
                 ],
               ),
             ),
-            _drawerItem(Icons.touch_app, 'المسبحة الإلكترونية', 0),
-            _drawerItem(Icons.wb_sunny_outlined, 'أذكار الصباح والمساء', 1),
-            _drawerItem(Icons.menu_book, 'الأدعية وأدعيتي', 2),
-            _drawerItem(Icons.notifications_active_outlined, 'التنبيهات الصوتية', 3),
+            _drawerItem(Icons.touch_app, 'المسبحة الإلكترونية', 0, isDark),
+            _drawerItem(Icons.wb_sunny_outlined, 'أذكار الصباح والمساء', 1, isDark),
+            _drawerItem(Icons.menu_book, 'الأدعية وأدعيتي', 2, isDark),
+            _drawerItem(Icons.bar_chart, 'الإحصائيات', 3, isDark),
+            _drawerItem(Icons.notifications_active_outlined, 'التنبيهات الصوتية', 4, isDark),
           ],
         ),
       ),
-      body: bodyContent,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: IslamicPatternPainter(
+                  color: (isDark ? warmCream : primaryMaroon).withOpacity(0.045),
+                ),
+              ),
+            ),
+          ),
+          bodyContent,
+        ],
+      ),
+      bottomNavigationBar: _selectedPage < 4
+          ? NavigationBar(
+              selectedIndex: _selectedPage,
+              backgroundColor: cardColor,
+              indicatorColor: primaryMaroon.withOpacity(0.22),
+              onDestinationSelected: (idx) =>
+                  setState(() => _selectedPage = idx),
+              destinations: const [
+                NavigationDestination(
+                    icon: Icon(Icons.touch_app_outlined),
+                    selectedIcon: Icon(Icons.touch_app),
+                    label: 'المسبحة'),
+                NavigationDestination(
+                    icon: Icon(Icons.wb_sunny_outlined),
+                    selectedIcon: Icon(Icons.wb_sunny),
+                    label: 'الأذكار'),
+                NavigationDestination(
+                    icon: Icon(Icons.menu_book_outlined),
+                    selectedIcon: Icon(Icons.menu_book),
+                    label: 'الأدعية'),
+                NavigationDestination(
+                    icon: Icon(Icons.bar_chart_outlined),
+                    selectedIcon: Icon(Icons.bar_chart),
+                    label: 'الإحصائيات'),
+              ],
+            )
+          : null,
     );
   }
 
-  Widget _drawerItem(IconData icon, String title, int index) {
+  Widget _drawerItem(IconData icon, String title, int index, bool isDark) {
     final selected = _selectedPage == index;
+    final activeColor =
+        isDark ? const Color(0xFFEADEDA) : const Color(0xFF823329);
     return ListTile(
-      leading: Icon(icon, color: selected ? const Color(0xFF10B981) : null),
+      leading: Icon(icon, color: selected ? activeColor : null),
       title: Text(
         title,
         style: GoogleFonts.cairo(
           fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-          color: selected ? const Color(0xFF10B981) : null,
+          color: selected ? activeColor : null,
         ),
       ),
       selected: selected,
@@ -323,7 +466,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildTasbihView(bool isDark, Color cardColor) {
+  Widget _buildTasbihView(bool isDark, Color cardColor, Color primaryMaroon,
+      Color warmCream, Color mutedGold) {
     final double progress = _target > 0
         ? ((_currentCount % _target == 0 && _currentCount > 0)
                 ? _target
@@ -335,7 +479,7 @@ class _HomeScreenState extends State<HomeScreen>
       behavior: HitTestBehavior.translucent,
       onTap: _tapAnywhere ? _increment : null,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         child: Column(
           children: [
             Row(
@@ -344,8 +488,10 @@ class _HomeScreenState extends State<HomeScreen>
                 Text(
                   'اليوم: $_todayCount  |  الكل: $_totalCount',
                   style: GoogleFonts.cairo(
-                    fontSize: 14,
-                    color: isDark ? Colors.white70 : Colors.black54,
+                    fontSize: 13,
+                    color: isDark
+                        ? warmCream.withOpacity(0.75)
+                        : primaryMaroon.withOpacity(0.85),
                   ),
                 ),
                 DropdownButton<int>(
@@ -365,28 +511,33 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(isDark ? 0.25 : 0.08),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
+                border: Border.all(color: mutedGold.withOpacity(0.45)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _currentDhikr,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.cairo(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'إضافة ذكر جديد',
+                    icon: Icon(Icons.add_circle_outline, color: mutedGold),
+                    onPressed: _addCustomTasbih,
                   ),
                 ],
-              ),
-              child: Text(
-                _currentDhikr,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.cairo(
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold,
-                ),
               ),
             ),
             const Spacer(),
@@ -397,32 +548,53 @@ class _HomeScreenState extends State<HomeScreen>
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
+                    AnimatedBuilder(
+                      animation: _pulseController,
+                      builder: (context, _) {
+                        final v = _pulseController.value;
+                        if (v == 0 || v == 1) return const SizedBox.shrink();
+                        return Container(
+                          width: 210 + (v * 52),
+                          height: 210 + (v * 52),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: mutedGold.withOpacity((1 - v) * 0.7),
+                              width: 3,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                     SizedBox(
-                      width: 240,
-                      height: 240,
+                      width: 226,
+                      height: 226,
                       child: TweenAnimationBuilder<double>(
                         tween: Tween<double>(begin: 0, end: progress),
                         duration: const Duration(milliseconds: 220),
                         builder: (context, value, _) {
                           return CircularProgressIndicator(
                             value: value,
-                            strokeWidth: 10,
-                            backgroundColor:
-                                isDark ? Colors.white12 : Colors.black12,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF10B981),
+                            strokeWidth: 9,
+                            backgroundColor: isDark
+                                ? warmCream.withOpacity(0.15)
+                                : primaryMaroon.withOpacity(0.18),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              isDark ? mutedGold : primaryMaroon,
                             ),
                           );
                         },
                       ),
                     ),
                     Container(
-                      width: 210,
-                      height: 210,
-                      decoration: const BoxDecoration(
+                      width: 196,
+                      height: 196,
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [Color(0xFF059669), Color(0xFF047857)],
+                        border: Border.all(
+                            color: mutedGold.withOpacity(0.5), width: 1.5),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF823329), Color(0xFF5A211A)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -431,9 +603,9 @@ class _HomeScreenState extends State<HomeScreen>
                       child: Text(
                         '$_currentCount',
                         style: GoogleFonts.cairo(
-                          fontSize: 54,
+                          fontSize: 50,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: warmCream,
                         ),
                       ),
                     ),
@@ -441,21 +613,35 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                Text(
-                  'اللمس في أي مكان',
-                  style: GoogleFonts.cairo(fontSize: 14),
+                Row(
+                  children: [
+                    Text('اللمس بالكل', style: GoogleFonts.cairo(fontSize: 13)),
+                    Switch(
+                      value: _tapAnywhere,
+                      activeColor: primaryMaroon,
+                      onChanged: (val) {
+                        setState(() => _tapAnywhere = val);
+                        _saveData();
+                      },
+                    ),
+                  ],
                 ),
-                Switch(
-                  value: _tapAnywhere,
-                  activeColor: const Color(0xFF10B981),
-                  onChanged: (val) {
-                    setState(() => _tapAnywhere = val);
-                    _saveData();
-                  },
+                Row(
+                  children: [
+                    Text('صوت النقرة', style: GoogleFonts.cairo(fontSize: 13)),
+                    Switch(
+                      value: _clickSound,
+                      activeColor: primaryMaroon,
+                      onChanged: (val) {
+                        setState(() => _clickSound = val);
+                        _saveData();
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -468,7 +654,9 @@ class _HomeScreenState extends State<HomeScreen>
                     icon: const Icon(Icons.swap_horiz),
                     label: const Text('تغيير الذكر'),
                     style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      backgroundColor: primaryMaroon,
+                      foregroundColor: warmCream,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -477,14 +665,14 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ElevatedButton.icon(
+                  child: OutlinedButton.icon(
                     onPressed: _resetCurrent,
                     icon: const Icon(Icons.refresh),
                     label: const Text('تصفير'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF991B1B),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: isDark ? warmCream : primaryMaroon,
+                      side: BorderSide(color: isDark ? warmCream : primaryMaroon),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -493,10 +681,40 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
           ],
         ),
       ),
     );
   }
+}
+
+class IslamicPatternPainter extends CustomPainter {
+  final Color color;
+  IslamicPatternPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+
+    const step = 64.0;
+    for (double x = 0; x < size.width + step; x += step) {
+      for (double y = 0; y < size.height + step; y += step) {
+        final rect = Rect.fromCenter(center: Offset(x, y), width: 28, height: 28);
+        canvas.drawRect(rect, paint);
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(0.785398);
+        canvas.drawRect(
+            Rect.fromCenter(center: Offset.zero, width: 28, height: 28), paint);
+        canvas.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
