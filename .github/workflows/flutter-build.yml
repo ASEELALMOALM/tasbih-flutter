@@ -31,22 +31,61 @@ jobs:
           flutter create --platforms=android --org com.example --project-name tasbih_app /tmp/tpl
           cp -r /tmp/tpl/android ./android
           python3 - << 'EOF'
-          import os, re, shutil
+          import os, re
 
-          if os.path.exists("assets/ic_launcher.xml"):
-              os.makedirs("android/app/src/main/res/drawable", exist_ok=True)
-              shutil.copy("assets/ic_launcher.xml", "android/app/src/main/res/drawable/ic_launcher.xml")
+          os.makedirs("android/app/src/main/res/drawable", exist_ok=True)
+          os.makedirs("android/app/src/main/res/mipmap-anydpi-v26", exist_ok=True)
+
+          bg_xml = '''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#823329" android:pathData="M0,0 h108 v108 h-108 z" />
+          </vector>'''
+
+          fg_xml = '''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#EADEDA" android:fillAlpha="0.15"
+                  android:pathData="M54,30 a24,24 0 1,0 0,48 a24,24 0 1,0 0,-48 Z" />
+              <path android:strokeColor="#C59B6D" android:strokeWidth="2.0"
+                  android:pathData="M43,43 L65,43 L65,65 L43,65 Z" />
+              <path android:strokeColor="#C59B6D" android:strokeWidth="2.0"
+                  android:pathData="M54,38.5 L69.5,54 L54,69.5 L38.5,54 Z" />
+              <path android:fillColor="#EADEDA"
+                  android:pathData="M56.5,47 A7.5,7.5 0 1,0 56.5,61 A6,6 0 1,1 56.5,47 Z" />
+              <path android:fillColor="#EADEDA"
+                  android:pathData="M54,21 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 Z
+                                    M78,34 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 Z
+                                    M78,67 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 Z
+                                    M54,79 a4.5,4.5 0 1,0 0,9 a4.5,4.5 0 1,0 0,-9 Z
+                                    M30,67 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 Z
+                                    M30,34 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 Z
+                                    M52,89 L56,89 L57,95 L51,95 Z" />
+          </vector>'''
+
+          adaptive_xml = '''<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_bg"/>
+              <foreground android:drawable="@drawable/ic_launcher_fg"/>
+          </adaptive-icon>'''
+
+          with open("android/app/src/main/res/drawable/ic_launcher_bg.xml", "w") as f:
+              f.write(bg_xml)
+          with open("android/app/src/main/res/drawable/ic_launcher_fg.xml", "w") as f:
+              f.write(fg_xml)
+          with open("android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml", "w") as f:
+              f.write(adaptive_xml)
 
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
               m = f.read()
-
           m = re.sub(r'android:label="[^"]*"', 'android:label="المسبحة الإلكترونية"', m)
-          if os.path.exists("assets/ic_launcher.xml"):
-              m = m.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@drawable/ic_launcher"')
           if "POST_NOTIFICATIONS" not in m:
               m = m.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application', 1)
-
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(m)
 
