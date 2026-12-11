@@ -123,6 +123,10 @@ jobs:
               with open(groovy_path, "w", encoding="utf-8") as f:
                   f.write(g)
           EOF
+      - name: Download Cairo font
+        run: |
+          mkdir -p assets/fonts
+          curl -fL "https://raw.githubusercontent.com/google/fonts/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf" -o assets/fonts/Cairo.ttf
 
       - name: Install dependencies
         run: flutter pub get
