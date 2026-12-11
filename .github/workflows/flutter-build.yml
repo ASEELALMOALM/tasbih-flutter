@@ -50,6 +50,17 @@ jobs:
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(m)
 
+          for path in ["android/settings.gradle.kts", "android/build.gradle.kts"]:
+              if os.path.exists(path):
+                  with open(path, "r", encoding="utf-8") as f:
+                      txt = f.read()
+                  txt = txt.replace(
+                      "google()",
+                      'google()\n        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+                  )
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(txt)
+
           kts_path = "android/app/build.gradle.kts"
           groovy_path = "android/app/build.gradle"
           if os.path.exists(kts_path):
