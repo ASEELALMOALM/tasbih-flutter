@@ -60,6 +60,11 @@ class _TasbihAppState extends State<TasbihApp> {
     const darkText = Color(0xFFF5ECE9);
     const cairoFontFamily = 'Cairo';
 
+    final appBarShape = RoundedRectangleBorder(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+      side: BorderSide(color: goldAccent.withOpacity(0.45), width: 1.0),
+    );
+
     final lightTheme = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -74,16 +79,27 @@ class _TasbihAppState extends State<TasbihApp> {
         brightness: Brightness.light,
       ),
       scaffoldBackgroundColor: creamBg,
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        elevation: 2.5,
+        shadowColor: primaryMaroon.withOpacity(0.14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: goldAccent.withOpacity(0.25), width: 1.1),
+        ),
+      ),
       textTheme: ThemeData.light().textTheme.apply(
             fontFamily: cairoFontFamily,
             bodyColor: lightText,
             displayColor: lightText,
           ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: primaryMaroon,
         foregroundColor: Colors.white,
         centerTitle: true,
-        titleTextStyle: TextStyle(
+        elevation: 3,
+        shape: appBarShape,
+        titleTextStyle: const TextStyle(
           fontFamily: cairoFontFamily,
           fontSize: 20,
           fontWeight: FontWeight.bold,
@@ -93,6 +109,7 @@ class _TasbihAppState extends State<TasbihApp> {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: const Color(0xFFF7F1EF),
         indicatorColor: primaryMaroon.withOpacity(0.15),
+        height: 68,
         labelTextStyle: WidgetStateProperty.all(
           const TextStyle(
             fontFamily: cairoFontFamily,
@@ -118,16 +135,27 @@ class _TasbihAppState extends State<TasbihApp> {
         brightness: Brightness.dark,
       ),
       scaffoldBackgroundColor: const Color(0xFF1A0A08),
+      cardTheme: CardThemeData(
+        color: const Color(0xFF2D1411),
+        elevation: 2.5,
+        shadowColor: Colors.black54,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: goldAccent.withOpacity(0.25), width: 1.1),
+        ),
+      ),
       textTheme: ThemeData.dark().textTheme.apply(
             fontFamily: cairoFontFamily,
             bodyColor: darkText,
             displayColor: darkText,
           ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF2D1411),
+      appBarTheme: AppBarTheme(
+        backgroundColor: const Color(0xFF2D1411),
         foregroundColor: darkText,
         centerTitle: true,
-        titleTextStyle: TextStyle(
+        elevation: 3,
+        shape: appBarShape,
+        titleTextStyle: const TextStyle(
           fontFamily: cairoFontFamily,
           fontSize: 20,
           fontWeight: FontWeight.bold,
@@ -137,6 +165,7 @@ class _TasbihAppState extends State<TasbihApp> {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: const Color(0xFF230E0C),
         indicatorColor: goldAccent.withOpacity(0.25),
+        height: 68,
         labelTextStyle: WidgetStateProperty.all(
           const TextStyle(
             fontFamily: cairoFontFamily,
@@ -182,7 +211,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   int _selectedPage = 0;
   late List<dynamic> _dhikrs;
   int _currentDhikrIndex = 0;
@@ -194,6 +224,9 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _tapAnywhere = false;
   bool _soundEnabled = true;
 
+  int _dailyCardIndex = 0;
+  late final PageController _dailyCardController;
+  late final AnimationController _pulseController;
   late final quran.RandomVerse _dailyVerse;
 
   final List<String> _titles = const [
@@ -211,7 +244,19 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _dhikrs = AppData.defaultDhikrs.map((e) => Map.from(e)).toList();
     _dailyVerse = quran.RandomVerse();
+    _dailyCardController = PageController();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+    );
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    _dailyCardController.dispose();
+    _pulseController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -272,6 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_soundEnabled) {
       SystemSound.play(SystemSoundType.click);
     }
+    _pulseController.forward(from: 0.0);
     final text = _dhikrs[_currentDhikrIndex]['text'] as String;
     setState(() {
       _dhikrCounts[text] = (_dhikrCounts[text] ?? 0) + 1;
@@ -389,17 +435,140 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildDailySwipeCard(Color cardColor) {
+    final dayIndex =
+        DateTime.now().difference(DateTime(2026, 1, 1)).inDays.abs();
+    final dailyDua = AppData.defaultDuas[dayIndex % AppData.defaultDuas.length];
+    const goldColor = Color(0xFFC59B6D);
+
+    return Card(
+      color: cardColor,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 76,
+            child: PageView(
+              controller: _dailyCardController,
+              onPageChanged: (idx) => setState(() => _dailyCardIndex = idx),
+              children: [
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.auto_awesome, color: goldColor, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'آية اليوم • سورة ${quran.getSurahNameArabic(_dailyVerse.surahNumber)}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: goldColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              _dailyVerse.verse,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.amiriQuran(fontSize: 14.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.share, size: 19),
+                        onPressed: () => ShareCardSheet.show(
+                          context,
+                          title:
+                              'آية اليوم • سورة ${quran.getSurahNameArabic(_dailyVerse.surahNumber)}',
+                          body: _dailyVerse.verse,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.volunteer_activism,
+                          color: goldColor, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'دعاء اليوم • ${dailyDua.title}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: goldColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              dailyDua.text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.share, size: 19),
+                        onPressed: () => ShareCardSheet.show(
+                          context,
+                          title: dailyDua.title,
+                          body: dailyDua.text,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(2, (i) {
+                final active = _dailyCardIndex == i;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: active ? 18 : 6,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: active ? goldColor : goldColor.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                );
+              }),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTasbihBody() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).colorScheme.primary;
     final cardColor = isDark ? const Color(0xFF2D1411) : Colors.white;
+    const goldColor = Color(0xFFC59B6D);
     final currentText = _dhikrs[_currentDhikrIndex]['text'] as String;
     final currentCount = _dhikrCounts[currentText] ?? 0;
-    final progress = _target > 0 ? (currentCount % _target) / _target : 0.0;
-
-    final dayIndex =
-        DateTime.now().difference(DateTime(2026, 1, 1)).inDays.abs();
-    final dailyDua = AppData.defaultDuas[dayIndex % AppData.defaultDuas.length];
+    final stepCount = _target > 0 ? (currentCount % _target) : currentCount;
+    final progress = _target > 0 ? stepCount / _target : 1.0;
 
     final content = LayoutBuilder(
       builder: (context, constraints) {
@@ -412,129 +581,63 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Column(
                   children: [
-                    Card(
-                      color: cardColor,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 8),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.auto_awesome,
-                                color: Color(0xFFC59B6D), size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'آية اليوم • سورة ${quran.getSurahNameArabic(_dailyVerse.surahNumber)}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFFC59B6D),
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    _dailyVerse.verse,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.amiriQuran(fontSize: 15),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.share, size: 19),
-                              onPressed: () => ShareCardSheet.show(
-                                context,
-                                title:
-                                    'آية اليوم • سورة ${quran.getSurahNameArabic(_dailyVerse.surahNumber)}',
-                                body: _dailyVerse.verse,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Card(
-                      color: cardColor,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 8),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.volunteer_activism,
-                                color: Color(0xFFC59B6D), size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'دعاء اليوم • ${dailyDua.title}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFFC59B6D),
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    dailyDua.text,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.share, size: 19),
-                              onPressed: () => ShareCardSheet.show(
-                                context,
-                                title: dailyDua.title,
-                                body: dailyDua.text,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                    _buildDailySwipeCard(cardColor),
+                    const SizedBox(height: 8),
                     InkWell(
                       onTap: _showDhikrPicker,
                       borderRadius: BorderRadius.circular(18),
-                      child: Card(
-                        color: primaryColor,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18)),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 18, vertical: 12),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  currentText,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.bold,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 14),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF8E392E), Color(0xFF5A1D16)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: goldColor.withOpacity(0.6),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    currentText,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
+                                const Icon(Icons.keyboard_arrow_down,
+                                    color: Colors.white70),
+                              ],
+                            ),
+                            if (_target > 0) ...[
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 4,
+                                  backgroundColor: Colors.white24,
+                                  valueColor: const AlwaysStoppedAnimation<Color>(
+                                      goldColor),
+                                ),
                               ),
-                              const Icon(Icons.keyboard_arrow_down,
-                                  color: Colors.white70),
                             ],
-                          ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [33, 100, 0].map((val) {
@@ -569,52 +672,89 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
+                        AnimatedBuilder(
+                          animation: _pulseController,
+                          builder: (_, __) {
+                            final scale = 1.0 + (_pulseController.value * 0.22);
+                            final opacity =
+                                (1.0 - _pulseController.value).clamp(0.0, 1.0);
+                            return Transform.scale(
+                              scale: scale,
+                              child: Container(
+                                width: 200,
+                                height: 200,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: goldColor.withOpacity(opacity * 0.7),
+                                    width: 3,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                         SizedBox(
-                          width: 205,
-                          height: 205,
+                          width: 215,
+                          height: 215,
                           child: CircularProgressIndicator(
-                            value: _target == 0 ? 1.0 : progress,
-                            strokeWidth: 10,
-                            backgroundColor: primaryColor.withOpacity(0.15),
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                                Color(0xFFC59B6D)),
+                            value: progress,
+                            strokeWidth: 8,
+                            backgroundColor: goldColor.withOpacity(0.18),
+                            valueColor:
+                                const AlwaysStoppedAnimation<Color>(goldColor),
                           ),
                         ),
                         Container(
-                          width: 175,
-                          height: 175,
+                          width: 192,
+                          height: 192,
+                          padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: primaryColor,
-                            boxShadow: [
-                              BoxShadow(
-                                color: primaryColor.withOpacity(0.35),
-                                blurRadius: 18,
-                                spreadRadius: 2,
-                              ),
-                            ],
+                            border: Border.all(
+                              color: goldColor.withOpacity(0.55),
+                              width: 1.5,
+                            ),
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                '$currentCount',
-                                style: const TextStyle(
-                                  fontSize: 46,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF943C31), Color(0xFF4F1711)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
                               ),
-                              Text(
-                                _target > 0
-                                    ? 'الهدف: $_target'
-                                    : 'تسبيح مفتوح',
-                                style: const TextStyle(
-                                  color: Color(0xFFEADEDA),
-                                  fontSize: 13,
+                              border: Border.all(color: goldColor, width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: primaryColor.withOpacity(0.45),
+                                  blurRadius: 20,
+                                  spreadRadius: 2,
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '$currentCount',
+                                  style: const TextStyle(
+                                    fontSize: 48,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                Text(
+                                  _target > 0
+                                      ? '$stepCount / $_target'
+                                      : 'تسبيح مفتوح',
+                                  style: const TextStyle(
+                                    color: Color(0xFFEADEDA),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -635,7 +775,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         _tapAnywhere
                             ? Icons.touch_app
                             : Icons.touch_app_outlined,
-                        color: _tapAnywhere ? const Color(0xFFC59B6D) : null,
+                        color: _tapAnywhere ? goldColor : null,
                       ),
                       onPressed: () async {
                         final prefs = await SharedPreferences.getInstance();
@@ -766,17 +906,41 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       body: bodyContent,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedPage < 5 ? _selectedPage : 0,
-        onDestinationSelected: (idx) => setState(() => _selectedPage = idx),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.fingerprint), label: 'المسبحة'),
-          NavigationDestination(icon: Icon(Icons.menu_book), label: 'الأذكار'),
-          NavigationDestination(
-              icon: Icon(Icons.volunteer_activism), label: 'الأدعية'),
-          NavigationDestination(icon: Icon(Icons.auto_stories), label: 'القرآن'),
-          NavigationDestination(icon: Icon(Icons.mosque), label: 'الصلاة'),
-        ],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(
+            top: BorderSide(
+              color: const Color(0xFFC59B6D).withOpacity(0.45),
+              width: 1.2,
+            ),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.12),
+              blurRadius: 12,
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          child: NavigationBar(
+            selectedIndex: _selectedPage < 5 ? _selectedPage : 0,
+            onDestinationSelected: (idx) => setState(() => _selectedPage = idx),
+            destinations: const [
+              NavigationDestination(
+                  icon: Icon(Icons.fingerprint), label: 'المسبحة'),
+              NavigationDestination(
+                  icon: Icon(Icons.menu_book), label: 'الأذكار'),
+              NavigationDestination(
+                  icon: Icon(Icons.volunteer_activism), label: 'الأدعية'),
+              NavigationDestination(
+                  icon: Icon(Icons.auto_stories), label: 'القرآن'),
+              NavigationDestination(
+                  icon: Icon(Icons.mosque), label: 'الصلاة'),
+            ],
+          ),
+        ),
       ),
     );
   }
