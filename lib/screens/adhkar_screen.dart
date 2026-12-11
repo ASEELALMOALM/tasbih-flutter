@@ -16,7 +16,6 @@ class _AdhkarScreenState extends State<AdhkarScreen>
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   double _fontSize = 18.0;
-
   final Map<String, int> _remainingCounts = {};
 
   final List<String> _tabTitles = const [
@@ -27,7 +26,7 @@ class _AdhkarScreenState extends State<AdhkarScreen>
     'بعد الصلاة',
   ];
 
-  List<List>> get _allCategories => const [
+  List<dynamic> get _allCategories => const [
         AppData.morningAdhkar,
         AppData.eveningAdhkar,
         AppData.sleepAdhkar,
@@ -152,8 +151,8 @@ class _AdhkarScreenState extends State<AdhkarScreen>
           child: TabBarView(
             controller: _tabController,
             children: List.generate(_allCategories.length, (tabIdx) {
-              final items = _allCategories[tabIdx];
-              final filtered = <MapEntry<int, Map<String, dynamic>>>[];
+              final items = _allCategories[tabIdx] as List<dynamic>;
+              final filtered = <dynamic>[];
               for (int i = 0; i < items.length; i++) {
                 final item = items[i];
                 final text = item['text'] as String;
@@ -161,7 +160,7 @@ class _AdhkarScreenState extends State<AdhkarScreen>
                 if (_searchQuery.isEmpty ||
                     text.contains(_searchQuery) ||
                     virtue.contains(_searchQuery)) {
-                  filtered.add(MapEntry(i, item));
+                  filtered.add({'idx': i, 'item': item});
                 }
               }
 
@@ -175,8 +174,8 @@ class _AdhkarScreenState extends State<AdhkarScreen>
                 padding: const EdgeInsets.all(12),
                 itemCount: filtered.length,
                 itemBuilder: (context, idx) {
-                  final origIdx = filtered[idx].key;
-                  final item = filtered[idx].value;
+                  final origIdx = filtered[idx]['idx'] as int;
+                  final item = filtered[idx]['item'];
                   final text = item['text'] as String;
                   final virtue = (item['virtue'] ?? '') as String;
                   final target = item['count'] as int;
@@ -220,9 +219,9 @@ class _AdhkarScreenState extends State<AdhkarScreen>
                               const SizedBox(height: 8),
                               Text(
                                 virtue,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 13,
-                                  color: const Color(0xFFC59B6D),
+                                  color: Color(0xFFC59B6D),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -262,22 +261,16 @@ class _AdhkarScreenState extends State<AdhkarScreen>
                                         : primaryColor,
                                     borderRadius: BorderRadius.circular(20),
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (isDone)
-                                        const Icon(Icons.check,
-                                            color: Colors.white, size: 18)
-                                      else
-                                        Text(
+                                  child: isDone
+                                      ? const Icon(Icons.check,
+                                          color: Colors.white, size: 18)
+                                      : Text(
                                           '$remaining / $target',
                                           style: const TextStyle(
                                             color: Colors.white,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
-                                    ],
-                                  ),
                                 ),
                               ],
                             ),
