@@ -2,19 +2,27 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:quran/quran.dart' as quran;
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'data/app_data.dart';
 import 'screens/adhkar_screen.dart';
 import 'screens/duas_screen.dart';
 import 'screens/prayer_qibla_screen.dart';
+import 'screens/quran_screen.dart';
 import 'screens/reminders_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/stats_screen.dart';
 
-void main() => runApp(const TasbihApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const TasbihApp());
+}
 
 class TasbihApp extends StatefulWidget {
   const TasbihApp({super.key});
+
   @override
   State<TasbihApp> createState() => _TasbihAppState();
 }
@@ -30,75 +38,74 @@ class _TasbihAppState extends State<TasbihApp> {
 
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    setState(() => _isDark = prefs.getBool('isDark') ?? false);
+    if (!mounted) return;
+    setState(() {
+      _isDark = prefs.getBool('is_dark') ?? false;
+    });
   }
 
   Future<void> _toggleTheme() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() => _isDark = !_isDark);
-    await prefs.setBool('isDark', _isDark);
+    await prefs.setBool('is_dark', _isDark);
   }
 
   @override
   Widget build(BuildContext context) {
-    const maroon = Color(0xFF823329);
-    const cream = Color(0xFFEADEDA);
-    final cairo = GoogleFonts.cairo().fontFamily;
+    const primaryMaroon = Color(0xFF823329);
+    const creamBg = Color(0xFFEADEDA);
+    const goldAccent = Color(0xFFC59B6D);
+
+    final lightTheme = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: primaryMaroon,
+        primary: primaryMaroon,
+        secondary: goldAccent,
+        brightness: Brightness.light,
+      ),
+      scaffoldBackgroundColor: creamBg,
+      textTheme: GoogleFonts.cairoTextTheme(),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: primaryMaroon,
+        foregroundColor: Colors.white,
+        centerTitle: true,
+      ),
+    );
+
+    final darkTheme = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: primaryMaroon,
+        primary: primaryMaroon,
+        secondary: goldAccent,
+        brightness: Brightness.dark,
+      ),
+      scaffoldBackgroundColor: const Color(0xFF1A0A08),
+      textTheme: GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF2D1411),
+        foregroundColor: creamBg,
+        centerTitle: true,
+      ),
+    );
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'المسبحة الإلكترونية',
+      title: 'المسبحة والأذكار',
+      theme: lightTheme,
+      darkTheme: darkTheme,
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
-      theme: ThemeData(
-        brightness: Brightness.light,
-        fontFamily: cairo,
-        scaffoldBackgroundColor: cream,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: maroon,
-          primary: maroon,
-          surface: const Color(0xFFF7F1EF),
-          brightness: Brightness.light,
-        ),
-        textTheme: GoogleFonts.cairoTextTheme(ThemeData.light().textTheme).apply(
-          bodyColor: const Color(0xFF2B110E),
-          displayColor: const Color(0xFF2B110E),
-        ),
-        appBarTheme: AppBarTheme(
-          backgroundColor: maroon,
-          foregroundColor: cream,
-          centerTitle: true,
-          titleTextStyle: GoogleFonts.cairo(
-            fontSize: 20, fontWeight: FontWeight.bold, color: cream,
-          ),
-        ),
-      ),
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        fontFamily: cairo,
-        scaffoldBackgroundColor: const Color(0xFF1A0B09),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: maroon,
-          primary: cream,
-          surface: const Color(0xFF2D1411),
-          brightness: Brightness.dark,
-        ),
-        textTheme: GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme).apply(
-          bodyColor: cream,
-          displayColor: cream,
-        ),
-        appBarTheme: AppBarTheme(
-          backgroundColor: const Color(0xFF2D1411),
-          foregroundColor: cream,
-          centerTitle: true,
-          titleTextStyle: GoogleFonts.cairo(
-            fontSize: 20, fontWeight: FontWeight.bold, color: cream,
-          ),
-        ),
-      ),
-      home: Directionality(
+      builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,
-        child: SplashScreen(
-          nextScreen: HomeScreen(isDark: _isDark, onToggleTheme: _toggleTheme),
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: SplashScreen(
+        nextScreen: HomeScreen(
+          isDark: _isDark,
+          onToggleTheme: _toggleTheme,
         ),
       ),
     );
@@ -108,496 +115,634 @@ class _TasbihAppState extends State<TasbihApp> {
 class HomeScreen extends StatefulWidget {
   final bool isDark;
   final VoidCallback onToggleTheme;
-  const HomeScreen({super.key, required this.isDark, required this.onToggleTheme});
+
+  const HomeScreen({
+    super.key,
+    required this.isDark,
+    required this.onToggleTheme,
+  });
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
-  List<String> _tasbihItems = List.from(AppData.tasbihList);
+class _HomeScreenState extends State<HomeScreen> {
+  int _selectedPage = 0;
+  late List> _dhikrs;
+  int _currentDhikrIndex = 0;
   Map<String, int> _dhikrCounts = {};
-  int _totalCount = 0;
   int _todayCount = 0;
-  int _streakDays = 1;
-  int _dhikrIndex = 0;
+  int _totalCount = 0;
+  int _streak = 1;
   int _target = 33;
   bool _tapAnywhere = false;
-  bool _clickSound = true;
-  int _selectedPage = 0;
+  bool _soundEnabled = true;
 
-  late AnimationController _animController;
-  late Animation<double> _scaleAnimation;
-  late AnimationController _pulseController;
+  late final quran.RandomVerse _dailyVerse;
+
+  final List<String> _titles = const [
+    'المسبحة',
+    'الأذكار',
+    'الأدعية',
+    'القرآن الكريم',
+    'الصلاة والقبلة',
+    'الإحصائيات',
+    'التنبيهات الصوتية',
+  ];
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(vsync: this, duration: const Duration(milliseconds: 100));
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.92).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeInOut),
-    );
-    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 350));
+    _dhikrs = AppData.defaultDhikrs
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    _dailyVerse = quran.RandomVerse();
     _loadData();
-  }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  String _todayKey() {
-    final now = DateTime.now();
-    return '${now.year}-${now.month}-${now.day}';
   }
 
   Future<void> _loadData() async {
     final prefs = await SharedPreferences.getInstance();
-    final countsStr = prefs.getString('dhikr_counts');
-    final customTasbih = prefs.getStringList('custom_tasbih');
-    final savedDate = prefs.getString('last_date');
-    final today = _todayKey();
-
-    int todayCount = prefs.getInt('todayCount') ?? 0;
-    int streak = prefs.getInt('streakDays') ?? 1;
-    if (savedDate != null && savedDate != today) {
-      todayCount = 0;
-      streak++;
+    final savedCustom = prefs.getString('custom_dhikrs');
+    if (savedCustom != null) {
+      final list = jsonDecode(savedCustom) as List;
+      for (final item in list) {
+        _dhikrs.add(Map<String, dynamic>.from(item));
+      }
     }
 
+    final countsJson = prefs.getString('dhikr_counts');
+    if (countsJson != null) {
+      final map = jsonDecode(countsJson) as Map<String, dynamic>;
+      _dhikrCounts = map.map((k, v) => MapEntry(k, v as int));
+    }
+
+    final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+    final lastDate = prefs.getString('last_active_date');
+    int savedToday = prefs.getInt('today_count') ?? 0;
+    int savedStreak = prefs.getInt('streak') ?? 1;
+
+    if (lastDate != null && lastDate != todayStr) {
+      final diff = DateTime.parse(todayStr)
+          .difference(DateTime.parse(lastDate))
+          .inDays;
+      savedStreak = diff == 1 ? savedStreak + 1 : 1;
+      savedToday = 0;
+      await prefs.setInt('today_count', 0);
+      await prefs.setInt('streak', savedStreak);
+    }
+    await prefs.setString('last_active_date', todayStr);
+
+    if (!mounted) return;
     setState(() {
-      if (customTasbih != null && customTasbih.isNotEmpty) {
-        _tasbihItems = [...AppData.tasbihList, ...customTasbih];
-      }
-      if (countsStr != null) {
-        final Map<String, dynamic> decoded = jsonDecode(countsStr);
-        _dhikrCounts = decoded.map((k, v) => MapEntry(k, v as int));
-      }
-      _totalCount = prefs.getInt('totalCount') ?? 0;
-      _todayCount = todayCount;
-      _streakDays = streak;
-      _dhikrIndex = (prefs.getInt('dhikrIndex') ?? 0) % _tasbihItems.length;
-      _target = prefs.getInt('target') ?? 33;
-      _tapAnywhere = prefs.getBool('tapAnywhere') ?? false;
-      _clickSound = prefs.getBool('clickSound') ?? true;
+      _currentDhikrIndex = prefs.getInt('current_dhikr_idx') ?? 0;
+      if (_currentDhikrIndex >= _dhikrs.length) _currentDhikrIndex = 0;
+      _todayCount = savedToday;
+      _totalCount = prefs.getInt('total_count') ?? 0;
+      _streak = savedStreak;
+      _target = _dhikrs[_currentDhikrIndex]['target'] as int? ?? 33;
+      _tapAnywhere = prefs.getBool('tap_anywhere') ?? false;
+      _soundEnabled = prefs.getBool('sound_enabled') ?? true;
     });
   }
 
-  Future<void> _saveData() async {
+  Future<void> _saveCounts() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('dhikr_counts', jsonEncode(_dhikrCounts));
-    await prefs.setInt('totalCount', _totalCount);
-    await prefs.setInt('todayCount', _todayCount);
-    await prefs.setInt('streakDays', _streakDays);
-    await prefs.setString('last_date', _todayKey());
-    await prefs.setInt('dhikrIndex', _dhikrIndex);
-    await prefs.setInt('target', _target);
-    await prefs.setBool('tapAnywhere', _tapAnywhere);
-    await prefs.setBool('clickSound', _clickSound);
+    await prefs.setInt('today_count', _todayCount);
+    await prefs.setInt('total_count', _totalCount);
+    await prefs.setInt('current_dhikr_idx', _currentDhikrIndex);
   }
 
-  Future<void> _addCustomTasbih() async {
-    final ctrl = TextEditingController();
+  void _incrementCount() {
+    HapticFeedback.lightImpact();
+    if (_soundEnabled) {
+      SystemSound.play(SystemSoundType.click);
+    }
+    final text = _dhikrs[_currentDhikrIndex]['text'] as String;
+    setState(() {
+      _dhikrCounts[text] = (_dhikrCounts[text] ?? 0) + 1;
+      _todayCount++;
+      _totalCount++;
+    });
+    _saveCounts();
+  }
+
+  void _resetCurrentCount() {
+    final text = _dhikrs[_currentDhikrIndex]['text'] as String;
+    setState(() {
+      _dhikrCounts[text] = 0;
+    });
+    _saveCounts();
+  }
+
+  void _showDhikrPicker() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(14),
+                child: Text(
+                  'اختر الذكر',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _dhikrs.length,
+                  itemBuilder: (_, idx) {
+                    final item = _dhikrs[idx];
+                    final isSelected = idx == _currentDhikrIndex;
+                    return ListTile(
+                      leading: Icon(
+                        isSelected
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        color: const Color(0xFF823329),
+                      ),
+                      title: Text(item['text'] as String),
+                      trailing: Text('${_dhikrCounts[item['text']] ?? 0}'),
+                      onTap: () {
+                        setState(() {
+                          _currentDhikrIndex = idx;
+                          _target = item['target'] as int? ?? 33;
+                        });
+                        _saveCounts();
+                        Navigator.pop(ctx);
+                      },
+                    );
+                  },
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.add_circle, color: Color(0xFFC59B6D)),
+                title: const Text('إضافة ذكر جديد'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showAddDhikrDialog();
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showAddDhikrDialog() {
+    final controller = TextEditingController();
     showDialog(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text('إضافة ذكر للمسبحة', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-          content: TextField(
-            controller: ctrl,
-            decoration: const InputDecoration(labelText: 'اكتب الذكر هنا', border: OutlineInputBorder()),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-            ElevatedButton(
-              onPressed: () async {
-                final text = ctrl.text.trim();
-                if (text.isEmpty) return;
-                final prefs = await SharedPreferences.getInstance();
-                final custom = prefs.getStringList('custom_tasbih') ?? [];
-                custom.add(text);
-                await prefs.setStringList('custom_tasbih', custom);
-                setState(() {
-                  _tasbihItems.add(text);
-                  _dhikrIndex = _tasbihItems.length - 1;
-                });
-                _saveData();
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('إضافة'),
-            ),
-          ],
+      builder: (ctx) => AlertDialog(
+        title: const Text('إضافة ذكر مخصص'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(hintText: 'اكتب الذكر هنا...'),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final text = controller.text.trim();
+              if (text.isEmpty) return;
+              final newDhikr = {'text': text, 'target': 33};
+              setState(() {
+                _dhikrs.add(newDhikr);
+                _currentDhikrIndex = _dhikrs.length - 1;
+                _target = 33;
+              });
+              final prefs = await SharedPreferences.getInstance();
+              final customOnly =
+                  _dhikrs.skip(AppData.defaultDhikrs.length).toList();
+              await prefs.setString('custom_dhikrs', jsonEncode(customOnly));
+              await _saveCounts();
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('إضافة'),
+          ),
+        ],
       ),
     );
   }
 
-  String get _currentDhikr => _tasbihItems[_dhikrIndex];
-  int get _currentCount => _dhikrCounts[_currentDhikr] ?? 0;
+  Widget _buildTasbihBody() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final cardColor = isDark ? const Color(0xFF2D1411) : Colors.white;
+    final currentText = _dhikrs[_currentDhikrIndex]['text'] as String;
+    final currentCount = _dhikrCounts[currentText] ?? 0;
+    final progress = _target > 0 ? (currentCount % _target) / _target : 0.0;
 
-  void _increment() {
-    _animController.forward().then((_) => _animController.reverse());
-    _pulseController.forward(from: 0);
-    if (_clickSound) SystemSound.play(SystemSoundType.click);
-    setState(() {
-      _dhikrCounts[_currentDhikr] = _currentCount + 1;
-      _totalCount++;
-      _todayCount++;
-    });
-
-    if (_target > 0 && _currentCount > 0 && _currentCount % _target == 0) {
-      HapticFeedback.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'ما شاء الله! أتممت $_target تسبيحة',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.cairo(fontWeight: FontWeight.bold, color: const Color(0xFFEADEDA)),
+    final content = Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        children: [
+          Card(
+            color: cardColor,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.auto_awesome,
+                      color: Color(0xFFC59B6D), size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'آية اليوم • سورة ${quran.getSurahNameArabic(_dailyVerse.surahNumber)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFC59B6D),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _dailyVerse.verse,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.amiriQuran(fontSize: 15),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.share, size: 20),
+                    onPressed: () => Share.share(
+                      '${_dailyVerse.verse}\n[سورة ${quran.getSurahNameArabic(_dailyVerse.surahNumber)}]',
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          duration: const Duration(seconds: 2),
-          backgroundColor: const Color(0xFF823329),
-        ),
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: _showDhikrPicker,
+            borderRadius: BorderRadius.circular(18),
+            child: Card(
+              color: primaryColor,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18)),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        currentText,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.keyboard_arrow_down, color: Colors.white70),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [33, 100, 0].map((val) {
+              final selected = _target == val;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: ChoiceChip(
+                  label: Text(val == 0 ? 'مفتوح' : '$val'),
+                  selected: selected,
+                  onSelected: (_) => setState(() => _target = val),
+                ),
+              );
+            }).toList(),
+          ),
+          const Spacer(),
+          GestureDetector(
+            onTap: _incrementCount,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 210,
+                  height: 210,
+                  child: CircularProgressIndicator(
+                    value: _target == 0 ? 1.0 : progress,
+                    strokeWidth: 10,
+                    backgroundColor: primaryColor.withOpacity(0.15),
+                    valueColor:
+                        const AlwaysStoppedAnimation<Color>(Color(0xFFC59B6D)),
+                  ),
+                ),
+                Container(
+                  width: 180,
+                  height: 180,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: primaryColor,
+                    boxShadow: [
+                      BoxShadow(
+                        color: primaryColor.withOpacity(0.35),
+                        blurRadius: 18,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$currentCount',
+                        style: const TextStyle(
+                          fontSize: 48,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Text(
+                        _target > 0 ? 'الهدف: $_target' : 'تسبيح مفتوح',
+                        style: const TextStyle(
+                          color: Color(0xFFEADEDA),
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              IconButton(
+                tooltip: 'تصفير العداد',
+                icon: const Icon(Icons.refresh),
+                onPressed: _resetCurrentCount,
+              ),
+              IconButton(
+                tooltip: 'اللمس في أي مكان',
+                icon: Icon(
+                  _tapAnywhere ? Icons.touch_app : Icons.touch_app_outlined,
+                  color: _tapAnywhere ? const Color(0xFFC59B6D) : null,
+                ),
+                onPressed: () async {
+                  final prefs = await SharedPreferences.getInstance();
+                  setState(() => _tapAnywhere = !_tapAnywhere);
+                  await prefs.setBool('tap_anywhere', _tapAnywhere);
+                },
+              ),
+              IconButton(
+                tooltip: 'الصوت',
+                icon: Icon(_soundEnabled ? Icons.volume_up : Icons.volume_off),
+                onPressed: () async {
+                  final prefs = await SharedPreferences.getInstance();
+                  setState(() => _soundEnabled = !_soundEnabled);
+                  await prefs.setBool('sound_enabled', _soundEnabled);
+                },
+              ),
+              IconButton(
+                tooltip: 'وضع التركيز الكامل',
+                icon: const Icon(Icons.fullscreen),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => _FullscreenTasbihPage(
+                        dhikrText: currentText,
+                        initialCount: currentCount,
+                        onTapIncrement: _incrementCount,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    if (_tapAnywhere) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _incrementCount,
+        child: content,
       );
-    } else {
-      HapticFeedback.lightImpact();
     }
-    _saveData();
-  }
-
-  void _resetCurrent() {
-    setState(() => _dhikrCounts[_currentDhikr] = 0);
-    _saveData();
-  }
-
-  void _nextDhikr() {
-    setState(() => _dhikrIndex = (_dhikrIndex + 1) % _tasbihItems.length);
-    _saveData();
+    return content;
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = widget.isDark;
-    const maroon = Color(0xFF823329);
-    const cream = Color(0xFFEADEDA);
-    const gold = Color(0xFFC59B6D);
-    final cardColor = isDark ? const Color(0xFF2D1411) : const Color(0xFFF7F1EF);
-
-    final titles = [
-      'المسبحة الإلكترونية',
-      'أذكار الصباح والمساء',
-      'الأدعية وأدعيتي',
-      'الصلاة والقبلة',
-      'الإحصائيات',
-      'التنبيهات الصوتية',
-    ];
-
     Widget bodyContent;
-    if (_selectedPage == 0) {
-      bodyContent = _buildTasbihView(isDark, cardColor, maroon, cream, gold);
-    } else if (_selectedPage == 1) {
-      bodyContent = AdhkarScreen(isDark: isDark);
-    } else if (_selectedPage == 2) {
-      bodyContent = DuasScreen(isDark: isDark);
-    } else if (_selectedPage == 3) {
-      bodyContent = PrayerQiblaScreen(isDark: isDark);
-    } else if (_selectedPage == 4) {
-      bodyContent = StatsScreen(
-        isDark: isDark,
-        todayCount: _todayCount,
-        totalCount: _totalCount,
-        streakDays: _streakDays,
-        dhikrCounts: _dhikrCounts,
-      );
-    } else {
-      bodyContent = RemindersScreen(isDark: isDark);
+    switch (_selectedPage) {
+      case 0:
+        bodyContent = _buildTasbihBody();
+        break;
+      case 1:
+        bodyContent = const AdhkarScreen();
+        break;
+      case 2:
+        bodyContent = const DuasScreen();
+        break;
+      case 3:
+        bodyContent = const QuranScreen();
+        break;
+      case 4:
+        bodyContent = const PrayerQiblaScreen();
+        break;
+      case 5:
+        bodyContent = StatsScreen(
+          todayCount: _todayCount,
+          totalCount: _totalCount,
+          streak: _streak,
+          dhikrCounts: _dhikrCounts,
+        );
+        break;
+      case 6:
+        bodyContent = const RemindersScreen();
+        break;
+      default:
+        bodyContent = _buildTasbihBody();
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(titles[_selectedPage]),
+        title: Text(_titles[_selectedPage]),
         actions: [
           IconButton(
-            icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+            icon: Icon(widget.isDark ? Icons.light_mode : Icons.dark_mode),
             onPressed: widget.onToggleTheme,
           ),
         ],
       ),
       drawer: Drawer(
-        backgroundColor: isDark ? const Color(0xFF1A0B09) : cream,
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-            DrawerHeader(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF823329), Color(0xFF5A211A)],
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                ),
-              ),
+            const DrawerHeader(
+              decoration: BoxDecoration(color: Color(0xFF823329)),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.mosque, color: gold, size: 38),
-                  const SizedBox(height: 8),
-                  Text('المسبحة الإلكترونية',
-                      style: GoogleFonts.cairo(color: cream, fontSize: 20, fontWeight: FontWeight.bold)),
-                  Text('اليوم: $_todayCount  •  السلسلة: $_streakDays يوم',
-                      style: GoogleFonts.cairo(color: cream.withOpacity(0.8), fontSize: 13)),
+                  Icon(Icons.mosque, color: Color(0xFFC59B6D), size: 46),
+                  SizedBox(height: 8),
+                  Text(
+                    'المسبحة والأذكار',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
             ),
-            _drawerItem(Icons.touch_app, 'المسبحة الإلكترونية', 0, isDark),
-            _drawerItem(Icons.wb_sunny_outlined, 'أذكار الصباح والمساء', 1, isDark),
-            _drawerItem(Icons.menu_book, 'الأدعية وأدعيتي', 2, isDark),
-            _drawerItem(Icons.explore_outlined, 'الصلاة والقبلة', 3, isDark),
-            _drawerItem(Icons.bar_chart, 'الإحصائيات', 4, isDark),
-            _drawerItem(Icons.notifications_active_outlined, 'التنبيهات الصوتية', 5, isDark),
+            _drawerItem(0, 'المسبحة', Icons.fingerprint),
+            _drawerItem(1, 'الأذكار', Icons.menu_book),
+            _drawerItem(2, 'الأدعية', Icons.volunteer_activism),
+            _drawerItem(3, 'القرآن الكريم', Icons.auto_stories),
+            _drawerItem(4, 'الصلاة والقبلة', Icons.mosque),
+            const Divider(),
+            _drawerItem(5, 'الإحصائيات', Icons.bar_chart),
+            _drawerItem(6, 'التنبيهات الصوتية', Icons.notifications_active),
           ],
         ),
       ),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(
-                painter: IslamicPatternPainter(
-                  color: (isDark ? cream : maroon).withOpacity(0.045),
-                ),
-              ),
-            ),
-          ),
-          bodyContent,
+      body: bodyContent,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedPage < 5 ? _selectedPage : 0,
+        onDestinationSelected: (idx) => setState(() => _selectedPage = idx),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.fingerprint), label: 'المسبحة'),
+          NavigationDestination(icon: Icon(Icons.menu_book), label: 'الأذكار'),
+          NavigationDestination(
+              icon: Icon(Icons.volunteer_activism), label: 'الأدعية'),
+          NavigationDestination(icon: Icon(Icons.auto_stories), label: 'القرآن'),
+          NavigationDestination(icon: Icon(Icons.mosque), label: 'الصلاة'),
         ],
       ),
-      bottomNavigationBar: _selectedPage < 5
-          ? NavigationBar(
-              selectedIndex: _selectedPage,
-              backgroundColor: cardColor,
-              indicatorColor: maroon.withOpacity(0.22),
-              onDestinationSelected: (idx) => setState(() => _selectedPage = idx),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.touch_app_outlined), selectedIcon: Icon(Icons.touch_app), label: 'المسبحة'),
-                NavigationDestination(icon: Icon(Icons.wb_sunny_outlined), selectedIcon: Icon(Icons.wb_sunny), label: 'الأذكار'),
-                NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'الأدعية'),
-                NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'الصلاة'),
-                NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: 'إحصائيات'),
-              ],
-            )
-          : null,
     );
   }
 
-  Widget _drawerItem(IconData icon, String title, int index, bool isDark) {
-    final selected = _selectedPage == index;
-    final activeColor = isDark ? const Color(0xFFEADEDA) : const Color(0xFF823329);
+  Widget _drawerItem(int index, String title, IconData icon) {
     return ListTile(
-      leading: Icon(icon, color: selected ? activeColor : null),
-      title: Text(title,
-          style: GoogleFonts.cairo(
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-            color: selected ? activeColor : null,
-          )),
-      selected: selected,
+      leading: Icon(icon, color: const Color(0xFF823329)),
+      title: Text(title),
+      selected: _selectedPage == index,
       onTap: () {
         setState(() => _selectedPage = index);
         Navigator.pop(context);
       },
     );
   }
+}
 
-  Widget _buildTasbihView(bool isDark, Color cardColor, Color maroon, Color cream, Color gold) {
-    final double progress = _target > 0
-        ? ((_currentCount % _target == 0 && _currentCount > 0) ? _target : _currentCount % _target) / _target
-        : 1.0;
+class _FullscreenTasbihPage extends StatefulWidget {
+  final String dhikrText;
+  final int initialCount;
+  final VoidCallback onTapIncrement;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: _tapAnywhere ? _increment : null,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  const _FullscreenTasbihPage({
+    required this.dhikrText,
+    required this.initialCount,
+    required this.onTapIncrement,
+  });
+
+  @override
+  State<_FullscreenTasbihPage> createState() => _FullscreenTasbihPageState();
+}
+
+class _FullscreenTasbihPageState extends State<_FullscreenTasbihPage> {
+  late int _count;
+
+  @override
+  void initState() {
+    super.initState();
+    _count = widget.initialCount;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF1A0A08),
+        body: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            widget.onTapIncrement();
+            setState(() => _count++);
+          },
+          child: SafeArea(
+            child: Stack(
               children: [
-                Text('اليوم: $_todayCount  |  الكل: $_totalCount',
-                    style: GoogleFonts.cairo(fontSize: 13, color: isDark ? cream.withOpacity(0.75) : maroon.withOpacity(0.85))),
-                DropdownButton<int>(
-                  value: _target,
-                  underline: const SizedBox(),
-                  items: const [
-                    DropdownMenuItem(value: 33, child: Text('الهدف: 33')),
-                    DropdownMenuItem(value: 100, child: Text('الهدف: 100')),
-                    DropdownMenuItem(value: 0, child: Text('مفتوح')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() => _target = val);
-                      _saveData();
-                    }
-                  },
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white70, size: 28),
+                    onPressed: () => Navigator.pop(context),
+                  ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: gold.withOpacity(0.45)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(_currentDhikr, textAlign: TextAlign.center,
-                        style: GoogleFonts.cairo(fontSize: 22, fontWeight: FontWeight.bold)),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.add_circle_outline, color: gold),
-                    onPressed: _addCustomTasbih,
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            ScaleTransition(
-              scale: _scaleAnimation,
-              child: GestureDetector(
-                onTap: _increment,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    AnimatedBuilder(
-                      animation: _pulseController,
-                      builder: (context, _) {
-                        final v = _pulseController.value;
-                        if (v == 0 || v == 1) return const SizedBox.shrink();
-                        return Container(
-                          width: 210 + (v * 52),
-                          height: 210 + (v * 52),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: gold.withOpacity((1 - v) * 0.7), width: 3),
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          widget.dhikrText,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFC59B6D),
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
                           ),
-                        );
-                      },
-                    ),
-                    SizedBox(
-                      width: 226,
-                      height: 226,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween<double>(begin: 0, end: progress),
-                        duration: const Duration(milliseconds: 220),
-                        builder: (context, value, _) {
-                          return CircularProgressIndicator(
-                            value: value,
-                            strokeWidth: 9,
-                            backgroundColor: isDark ? cream.withOpacity(0.15) : maroon.withOpacity(0.18),
-                            valueColor: AlwaysStoppedAnimation<Color>(isDark ? gold : maroon),
-                          );
-                        },
-                      ),
-                    ),
-                    Container(
-                      width: 196,
-                      height: 196,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: gold.withOpacity(0.5), width: 1.5),
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF823329), Color(0xFF5A211A)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
                         ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text('$_currentCount',
-                          style: GoogleFonts.cairo(fontSize: 50, fontWeight: FontWeight.bold, color: cream)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                Row(children: [
-                  Text('اللمس بالكل', style: GoogleFonts.cairo(fontSize: 13)),
-                  Switch(value: _tapAnywhere, activeColor: maroon, onChanged: (v) { setState(() => _tapAnywhere = v); _saveData(); }),
-                ]),
-                Row(children: [
-                  Text('صوت النقرة', style: GoogleFonts.cairo(fontSize: 13)),
-                  Switch(value: _clickSound, activeColor: maroon, onChanged: (v) { setState(() => _clickSound = v); _saveData(); }),
-                ]),
-              ],
-            ),
-            const Spacer(),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _nextDhikr,
-                    icon: const Icon(Icons.swap_horiz),
-                    label: const Text('تغيير الذكر'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: maroon,
-                      foregroundColor: cream,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _resetCurrent,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('تصفير'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark ? cream : maroon,
-                      side: BorderSide(color: isDark ? cream : maroon),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        const SizedBox(height: 36),
+                        Text(
+                          '$_count',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 78,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        const Text(
+                          'المس في أي مكان للتسبيح',
+                          style: TextStyle(color: Colors.white54, fontSize: 14),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-          ],
+          ),
         ),
       ),
     );
   }
-}
-
-class IslamicPatternPainter extends CustomPainter {
-  final Color color;
-  IslamicPatternPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.1;
-    const step = 64.0;
-    for (double x = 0; x < size.width + step; x += step) {
-      for (double y = 0; y < size.height + step; y += step) {
-        canvas.drawRect(Rect.fromCenter(center: Offset(x, y), width: 28, height: 28), paint);
-        canvas.save();
-        canvas.translate(x, y);
-        canvas.rotate(0.785398);
-        canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: 28, height: 28), paint);
-        canvas.restore();
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
