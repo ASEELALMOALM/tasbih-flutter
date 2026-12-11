@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/app_data.dart';
+import '../widgets/share_card_sheet.dart';
 
 class DuasScreen extends StatefulWidget {
   final bool isDark;
-  const DuasScreen({super.key, required this.isDark});
+  const DuasScreen({super.key, this.isDark = false});
 
   @override
   State<DuasScreen> createState() => _DuasScreenState();
@@ -16,24 +16,32 @@ class DuasScreen extends StatefulWidget {
 class _DuasScreenState extends State<DuasScreen> {
   List<DuaItem> _customDuas = [];
   Set<String> _favorites = {};
-  String _filter = 'الكل';
+  int _filter = 0; // 0: الكل، 1: أدعيتي، 2: المفضلة
+  double _fontSize = 17.0;
 
   @override
   void initState() {
     super.initState();
-    _loadDuas();
+    _loadData();
   }
 
-  Future<void> _loadDuas() async {
+  Future<void> _loadData() async {
     final prefs = await SharedPreferences.getInstance();
-    final customJson = prefs.getString('custom_duas');
-    final favList = prefs.getStringList('fav_duas') ?? [];
+    final customRaw = prefs.getString('custom_duas');
+    final favRaw = prefs.getStringList('dua_favorites') ?? [];
+
+    List<DuaItem> loadedCustom = [];
+    if (customRaw != null) {
+      final decoded = jsonDecode(customRaw) as List<dynamic>;
+      loadedCustom = decoded
+          .map((e) => DuaItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    }
+
+    if (!mounted) return;
     setState(() {
-      _favorites = favList.toSet();
-      if (customJson != null) {
-        final List decoded = jsonDecode(customJson);
-        _customDuas = decoded.map((e) => DuaItem.fromJson(e)).toList();
-      }
+      _customDuas = loadedCustom;
+      _favorites = favRaw.toSet();
     });
   }
 
@@ -52,178 +60,211 @@ class _DuasScreenState extends State<DuasScreen> {
         _favorites.add(id);
       }
     });
-    await prefs.setStringList('fav_duas', _favorites.toList());
+    await prefs.setStringList('dua_favorites', _favorites.toList());
   }
 
-  void _showAddDialog() {
+  void _showAddDuaDialog() {
     final titleCtrl = TextEditingController();
     final textCtrl = TextEditingController();
 
     showDialog(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text('إضافة دعاء جديد', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: titleCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'عنوان الدعاء',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: textCtrl,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'نص الدعاء',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء'),
+      builder: (ctx) => AlertDialog(
+        title: const Text('إضافة دعاء جديد'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(hintText: 'عنوان الدعاء'),
             ),
-            ElevatedButton(
-              onPressed: () {
-                if (textCtrl.text.trim().isEmpty) return;
-                final item = DuaItem(
-                  id: 'c_${DateTime.now().millisecondsSinceEpoch}',
-                  title: titleCtrl.text.trim().isEmpty
-                      ? 'دعاء خاص'
-                      : titleCtrl.text.trim(),
-                  text: textCtrl.text.trim(),
-                  category: 'أدعيتي',
-                  isCustom: true,
-                );
-                setState(() => _customDuas.insert(0, item));
-                _saveCustomDuas();
-                Navigator.pop(ctx);
-              },
-              child: const Text('حفظ'),
+            const SizedBox(height: 10),
+            TextField(
+              controller: textCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(hintText: 'نص الدعاء...'),
             ),
           ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final title = titleCtrl.text.trim();
+              final text = textCtrl.text.trim();
+              if (text.isEmpty) return;
+
+              final item = DuaItem(
+                id: 'c_${DateTime.now().millisecondsSinceEpoch}',
+                title: title.isEmpty ? 'دعاء خاص' : title,
+                text: text,
+                category: 'أدعيتي',
+                isCustom: true,
+              );
+              setState(() => _customDuas.insert(0, item));
+              await _saveCustomDuas();
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('حفظ'),
+          ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final cardColor = dark ? const Color(0xFF2D1411) : Colors.white;
+    final textColor = dark ? const Color(0xFFF5ECE9) : const Color(0xFF2B120F);
+    const goldColor = Color(0xFFC59B6D);
+
     final allDuas = [..._customDuas, ...AppData.defaultDuas];
     final filtered = allDuas.where((d) {
-      if (_filter == 'المفضلة') return _favorites.contains(d.id);
-      if (_filter == 'أدعيتي') return d.isCustom;
+      if (_filter == 1) return d.isCustom;
+      if (_filter == 2) return _favorites.contains(d.id);
       return true;
     }).toList();
 
-    final cardColor = widget.isDark ? const Color(0xFF1E293B) : Colors.white;
-
     return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: primaryColor,
+        foregroundColor: Colors.white,
+        onPressed: _showAddDuaDialog,
+        icon: const Icon(Icons.add),
+        label: const Text('إضافة دعاء'),
+      ),
       body: Column(
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
             child: Row(
-              children: ['الكل', 'أدعيتي', 'المفضلة'].map((cat) {
-                final selected = _filter == cat;
-                return Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: ChoiceChip(
-                    label: Text(cat),
-                    selected: selected,
-                    onSelected: (_) => setState(() => _filter = cat),
-                  ),
-                );
-              }).toList(),
+              children: [
+                _filterChip(0, 'الكل', primaryColor, textColor, dark),
+                const SizedBox(width: 8),
+                _filterChip(1, 'أدعيتي', primaryColor, textColor, dark),
+                const SizedBox(width: 8),
+                _filterChip(2, 'المفضلة', primaryColor, textColor, dark),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.text_decrease, size: 20),
+                  onPressed: () => setState(() {
+                    if (_fontSize > 14) _fontSize -= 2;
+                  }),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.text_increase, size: 20),
+                  onPressed: () => setState(() {
+                    if (_fontSize < 26) _fontSize += 2;
+                  }),
+                ),
+              ],
             ),
           ),
           Expanded(
             child: filtered.isEmpty
                 ? Center(
                     child: Text(
-                      'لا توجد أدعية في هذا القسم بعد',
-                      style: GoogleFonts.cairo(fontSize: 16),
+                      'لا توجد أدعية في هذا القسم حالياً',
+                      style: TextStyle(color: textColor),
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 84),
                     itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final dua = filtered[index];
+                    itemBuilder: (context, idx) {
+                      final dua = filtered[idx];
                       final isFav = _favorites.contains(dua.id);
-                      return Container(
+                      return Card(
+                        color: cardColor,
                         margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: cardColor,
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  dua.title,
-                                  style: GoogleFonts.cairo(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                    color: const Color(0xFF10B981),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      dua.title,
+                                      style: const TextStyle(
+                                        color: goldColor,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                                Row(
-                                  children: [
-                                    IconButton(
-                                      icon: Icon(
-                                        isFav ? Icons.star : Icons.star_border,
-                                        color: isFav ? Colors.amber : null,
-                                      ),
-                                      onPressed: () => _toggleFavorite(dua.id),
+                                  IconButton(
+                                    icon: Icon(
+                                      isFav ? Icons.star : Icons.star_border,
+                                      color: goldColor,
                                     ),
-                                    if (dua.isCustom)
-                                      IconButton(
-                                        icon: const Icon(Icons.delete_outline,
-                                            color: Colors.redAccent),
-                                        onPressed: () {
-                                          setState(() => _customDuas
-                                              .removeWhere((e) => e.id == dua.id));
-                                          _saveCustomDuas();
-                                        },
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            Text(
-                              dua.text,
-                              style: GoogleFonts.cairo(fontSize: 17, height: 1.7),
-                            ),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: IconButton(
-                                icon: const Icon(Icons.copy, size: 20),
-                                onPressed: () {
-                                  Clipboard.setData(ClipboardData(text: dua.text));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('تم نسخ الدعاء'),
-                                      duration: Duration(seconds: 1),
-                                    ),
-                                  );
-                                },
+                                    onPressed: () => _toggleFavorite(dua.id),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 6),
+                              Text(
+                                dua.text,
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: _fontSize,
+                                  height: 1.7,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.copy, size: 19),
+                                    onPressed: () {
+                                      Clipboard.setData(
+                                          ClipboardData(text: dua.text));
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text('تم نسخ الدعاء'),
+                                          duration: Duration(seconds: 1),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.share, size: 19),
+                                    onPressed: () => ShareCardSheet.show(
+                                      context,
+                                      title: dua.title,
+                                      body: dua.text,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (dua.isCustom)
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline,
+                                          color: Colors.redAccent),
+                                      onPressed: () async {
+                                        setState(() {
+                                          _customDuas.removeWhere(
+                                              (e) => e.id == dua.id);
+                                        });
+                                        await _saveCustomDuas();
+                                      },
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },
@@ -231,13 +272,30 @@ class _DuasScreenState extends State<DuasScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddDialog,
-        backgroundColor: const Color(0xFF059669),
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: Text('إضافة دعاء', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+    );
+  }
+
+  Widget _filterChip(
+    int index,
+    String label,
+    Color primaryColor,
+    Color textColor,
+    bool dark,
+  ) {
+    final selected = _filter == index;
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: TextStyle(
+          color: selected ? Colors.white : textColor,
+          fontWeight: FontWeight.bold,
+        ),
       ),
+      selected: selected,
+      selectedColor: primaryColor,
+      backgroundColor:
+          dark ? const Color(0xFF2D1411) : const Color(0xFFF7F1EF),
+      onSelected: (_) => setState(() => _filter = index),
     );
   }
 }
