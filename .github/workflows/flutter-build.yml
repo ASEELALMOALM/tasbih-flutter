@@ -29,7 +29,10 @@ jobs:
       - name: Generate Android project files
         run: |
           flutter create --platforms=android --org com.example --project-name tasbih_app .
+          mkdir -p android/app/src/main/res/drawable
+          cp assets/ic_launcher.xml android/app/src/main/res/drawable/ic_launcher.xml
           sed -i 's/android:label="[^"]*"/android:label="المسبحة الإلكترونية"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:icon="@mipmap\/ic_launcher"/android:icon="@drawable\/ic_launcher"/' android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
         run: flutter pub get
