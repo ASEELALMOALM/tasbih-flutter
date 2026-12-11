@@ -1,178 +1,294 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:share_plus/share_plus.dart';
 import '../data/app_data.dart';
 
 class AdhkarScreen extends StatefulWidget {
-  final bool isDark;
-  const AdhkarScreen({super.key, required this.isDark});
+  const AdhkarScreen({super.key});
 
   @override
   State<AdhkarScreen> createState() => _AdhkarScreenState();
 }
 
-class _AdhkarScreenState extends State<AdhkarScreen> {
-  late bool _isMorning;
-  double _fontSize = 18;
-  late List<int> _morningCounts;
-  late List<int> _eveningCounts;
+class _AdhkarScreenState extends State<AdhkarScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  double _fontSize = 18.0;
+
+  final Map<String, int> _remainingCounts = {};
+
+  final List<String> _tabTitles = const [
+    'الصباح',
+    'المساء',
+    'النوم',
+    'الاستيقاظ',
+    'بعد الصلاة',
+  ];
+
+  List<List>> get _allCategories => const [
+        AppData.morningAdhkar,
+        AppData.eveningAdhkar,
+        AppData.sleepAdhkar,
+        AppData.wakeupAdhkar,
+        AppData.afterPrayerAdhkar,
+      ];
 
   @override
   void initState() {
     super.initState();
-    final hour = DateTime.now().hour;
-    _isMorning = hour >= 4 && hour < 14;
-    _resetCounts();
+    _tabController = TabController(length: _tabTitles.length, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
-  void _resetCounts() {
-    _morningCounts = AppData.morningAdhkar.map((e) => e.target).toList();
-    _eveningCounts = AppData.eveningAdhkar.map((e) => e.target).toList();
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  int _getRemaining(int tabIdx, int itemIdx, int defaultCount) {
+    final key = '$tabIdx-$itemIdx';
+    return _remainingCounts[key] ?? defaultCount;
+  }
+
+  void _decrement(int tabIdx, int itemIdx, int defaultCount) {
+    final key = '$tabIdx-$itemIdx';
+    final current = _remainingCounts[key] ?? defaultCount;
+    if (current > 0) {
+      HapticFeedback.lightImpact();
+      setState(() {
+        _remainingCounts[key] = current - 1;
+      });
+    }
+  }
+
+  void _resetCurrentTab() {
+    final tabIdx = _tabController.index;
+    setState(() {
+      _remainingCounts.removeWhere((key, _) => key.startsWith('$tabIdx-'));
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = _isMorning ? AppData.morningAdhkar : AppData.eveningAdhkar;
-    final counts = _isMorning ? _morningCounts : _eveningCounts;
-    final cardColor = widget.isDark ? const Color(0xFF1E293B) : Colors.white;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final cardColor = isDark ? const Color(0xFF2D1411) : Colors.white;
 
     return Column(
       children: [
+        Container(
+          color: isDark ? const Color(0xFF230E0C) : const Color(0xFFF7F1EF),
+          child: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: primaryColor,
+            unselectedLabelColor: isDark ? Colors.white60 : Colors.black54,
+            indicatorColor: const Color(0xFFC59B6D),
+            indicatorWeight: 3,
+            tabs: _tabTitles.map((t) => Tab(text: t)).toList(),
+          ),
+        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
           child: Row(
             children: [
               Expanded(
-                child: SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(
-                      value: true,
-                      label: Text('الصباح'),
-                      icon: Icon(Icons.wb_sunny_outlined),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث في الأذكار...',
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                    isDense: true,
+                    filled: true,
+                    fillColor: cardColor,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
                     ),
-                    ButtonSegment(
-                      value: false,
-                      label: Text('المساء'),
-                      icon: Icon(Icons.nights_stay_outlined),
-                    ),
-                  ],
-                  selected: {_isMorning},
-                  onSelectionChanged: (val) {
-                    setState(() => _isMorning = val.first);
-                  },
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               IconButton(
                 tooltip: 'تصغير الخط',
-                icon: const Icon(Icons.text_decrease),
                 onPressed: () => setState(() {
                   if (_fontSize > 14) _fontSize -= 2;
                 }),
+                icon: const Icon(Icons.text_decrease),
               ),
               IconButton(
                 tooltip: 'تكبير الخط',
-                icon: const Icon(Icons.text_increase),
                 onPressed: () => setState(() {
                   if (_fontSize < 28) _fontSize += 2;
                 }),
+                icon: const Icon(Icons.text_increase),
+              ),
+              IconButton(
+                tooltip: 'إعادة ضبط القسم',
+                onPressed: _resetCurrentTab,
+                icon: const Icon(Icons.refresh),
               ),
             ],
           ),
         ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              final item = items[index];
-              final remaining = counts[index];
-              final done = remaining == 0;
+          child: TabBarView(
+            controller: _tabController,
+            children: List.generate(_allCategories.length, (tabIdx) {
+              final items = _allCategories[tabIdx];
+              final filtered = <MapEntry<int, Map<String, dynamic>>>[];
+              for (int i = 0; i < items.length; i++) {
+                final item = items[i];
+                final text = item['text'] as String;
+                final virtue = (item['virtue'] ?? '') as String;
+                if (_searchQuery.isEmpty ||
+                    text.contains(_searchQuery) ||
+                    virtue.contains(_searchQuery)) {
+                  filtered.add(MapEntry(i, item));
+                }
+              }
 
-              return GestureDetector(
-                onTap: () {
-                  if (remaining > 0) {
-                    HapticFeedback.lightImpact();
-                    setState(() => counts[index]--);
-                  }
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: const EdgeInsets.only(bottom: 14),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: done
-                        ? const Color(0xFF059669).withOpacity(0.18)
-                        : cardColor,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: done
-                          ? const Color(0xFF10B981)
-                          : Colors.transparent,
-                      width: 1.5,
+              if (filtered.isEmpty) {
+                return const Center(
+                  child: Text('لا توجد أذكار مطابقة للبحث'),
+                );
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: filtered.length,
+                itemBuilder: (context, idx) {
+                  final origIdx = filtered[idx].key;
+                  final item = filtered[idx].value;
+                  final text = item['text'] as String;
+                  final virtue = (item['virtue'] ?? '') as String;
+                  final target = item['count'] as int;
+                  final remaining = _getRemaining(tabIdx, origIdx, target);
+                  final isDone = remaining == 0;
+
+                  return Card(
+                    color: cardColor,
+                    elevation: isDone ? 0.5 : 2,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(
+                        color: isDone
+                            ? const Color(0xFFC59B6D)
+                            : Colors.transparent,
+                        width: 1.5,
+                      ),
                     ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        item.text,
-                        style: GoogleFonts.cairo(
-                          fontSize: _fontSize,
-                          height: 1.7,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        item.fadl,
-                        style: GoogleFonts.cairo(
-                          fontSize: 13,
-                          color: widget.isDark
-                              ? Colors.white60
-                              : Colors.black54,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.copy, size: 20),
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: item.text));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('تم نسخ الذكر'),
-                                  duration: Duration(seconds: 1),
-                                ),
-                              );
-                            },
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: done
-                                  ? const Color(0xFF10B981)
-                                  : const Color(0xFF059669),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              done ? 'تم ✓' : 'المتبقي: $remaining',
-                              style: GoogleFonts.cairo(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () => _decrement(tabIdx, origIdx, target),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              text,
+                              style: TextStyle(
+                                fontSize: _fontSize,
+                                height: 1.7,
+                                color: isDone
+                                    ? (isDark
+                                        ? Colors.white54
+                                        : Colors.black45)
+                                    : null,
                               ),
                             ),
-                          ),
-                        ],
+                            if (virtue.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                virtue,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: const Color(0xFFC59B6D),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.copy, size: 19),
+                                      onPressed: () {
+                                        Clipboard.setData(
+                                            ClipboardData(text: text));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text('تم نسخ الذكر'),
+                                            duration: Duration(seconds: 1),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.share, size: 19),
+                                      onPressed: () => Share.share(text),
+                                    ),
+                                  ],
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: isDone
+                                        ? const Color(0xFFC59B6D)
+                                        : primaryColor,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isDone)
+                                        const Icon(Icons.check,
+                                            color: Colors.white, size: 18)
+                                      else
+                                        Text(
+                                          '$remaining / $target',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               );
-            },
+            }),
           ),
         ),
       ],
