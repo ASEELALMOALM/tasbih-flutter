@@ -128,7 +128,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedPage = 0;
-  late List> _dhikrs;
+  late List<dynamic> _dhikrs;
   int _currentDhikrIndex = 0;
   Map<String, int> _dhikrCounts = {};
   int _todayCount = 0;
@@ -153,9 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _dhikrs = AppData.defaultDhikrs
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
+    _dhikrs = AppData.defaultDhikrs.map((e) => Map.from(e)).toList();
     _dailyVerse = quran.RandomVerse();
     _loadData();
   }
@@ -164,9 +162,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final prefs = await SharedPreferences.getInstance();
     final savedCustom = prefs.getString('custom_dhikrs');
     if (savedCustom != null) {
-      final list = jsonDecode(savedCustom) as List;
+      final list = jsonDecode(savedCustom) as List<dynamic>;
       for (final item in list) {
-        _dhikrs.add(Map<String, dynamic>.from(item));
+        _dhikrs.add(Map.from(item as Map));
       }
     }
 
@@ -199,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _todayCount = savedToday;
       _totalCount = prefs.getInt('total_count') ?? 0;
       _streak = savedStreak;
-      _target = _dhikrs[_currentDhikrIndex]['target'] as int? ?? 33;
+      _target = (_dhikrs[_currentDhikrIndex]['target'] as int?) ?? 33;
       _tapAnywhere = prefs.getBool('tap_anywhere') ?? false;
       _soundEnabled = prefs.getBool('sound_enabled') ?? true;
     });
@@ -272,7 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTap: () {
                         setState(() {
                           _currentDhikrIndex = idx;
-                          _target = item['target'] as int? ?? 33;
+                          _target = (item['target'] as int?) ?? 33;
                         });
                         _saveCounts();
                         Navigator.pop(ctx);
@@ -563,7 +561,7 @@ class _HomeScreenState extends State<HomeScreen> {
         bodyContent = const AdhkarScreen();
         break;
       case 2:
-        bodyContent = const DuasScreen();
+        bodyContent = DuasScreen(isDark: widget.isDark);
         break;
       case 3:
         bodyContent = const QuranScreen();
@@ -580,7 +578,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
         break;
       case 6:
-        bodyContent = const RemindersScreen();
+        bodyContent = RemindersScreen(isDark: widget.isDark);
         break;
       default:
         bodyContent = _buildTasbihBody();
