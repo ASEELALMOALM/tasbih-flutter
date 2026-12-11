@@ -191,6 +191,7 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).colorScheme.primary;
     final cardColor = isDark ? const Color(0xFF2D1411) : Colors.white;
+    const goldColor = Color(0xFFC59B6D);
     final times = _getPrayerTimes();
     final qiblaDirection = Qibla(_cities[_selectedCity]!).direction;
     final hijri = HijriCalendar.now();
@@ -207,75 +208,79 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        Card(
-          color: primaryColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              children: [
-                Text(
-                  '${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear} هـ',
-                  style: const TextStyle(
-                    color: Color(0xFFEADEDA),
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'الصلاة القادمة: $_nextPrayerName',
-                  style: const TextStyle(color: Colors.white70, fontSize: 15),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _formatDuration(_timeRemaining),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 34,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: _selectedCity,
-                  dropdownColor: primaryColor,
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
-                  decoration: InputDecoration(
-                    labelText: 'المدينة',
-                    labelStyle: const TextStyle(color: Color(0xFFEADEDA)),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFFC59B6D)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Colors.white),
-                    ),
-                  ),
-                  items: _cities.keys
-                      .map((city) => DropdownMenuItem(
-                            value: city,
-                            child: Text(city),
-                          ))
-                      .toList(),
-                  onChanged: (val) async {
-                    if (val == null) return;
-                    setState(() => _selectedCity = val);
-                    await _savePrefs();
-                    _updateCountdown();
-                    await _schedulePrePrayerNotifications();
-                  },
-                ),
-              ],
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF8E392E), Color(0xFF531A14)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
             ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: goldColor.withOpacity(0.5), width: 1.2),
+          ),
+          child: Column(
+            children: [
+              Text(
+                '${hijri.hDay} ${hijri.longMonthName} ${hijri.hYear} هـ',
+                style: const TextStyle(
+                  color: Color(0xFFEADEDA),
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'الصلاة القادمة: $_nextPrayerName',
+                style: const TextStyle(color: Colors.white70, fontSize: 15),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _formatDuration(_timeRemaining),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 34,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.5,
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _selectedCity,
+                dropdownColor: const Color(0xFF4F1711),
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+                decoration: InputDecoration(
+                  labelText: 'المدينة',
+                  labelStyle: const TextStyle(color: Color(0xFFEADEDA)),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: goldColor),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Colors.white),
+                  ),
+                ),
+                items: _cities.keys
+                    .map((city) => DropdownMenuItem(
+                          value: city,
+                          child: Text(city),
+                        ))
+                    .toList(),
+                onChanged: (val) async {
+                  if (val == null) return;
+                  setState(() => _selectedCity = val);
+                  await _savePrefs();
+                  _updateCountdown();
+                  await _schedulePrePrayerNotifications();
+                },
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),
         Card(
           color: cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: Column(
             children: prayerRows.map((row) {
               final name = row['name'] as String;
@@ -285,7 +290,7 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
               return ListTile(
                 leading: Icon(
                   icon,
-                  color: isNext ? const Color(0xFFC59B6D) : primaryColor,
+                  color: isNext ? goldColor : primaryColor,
                 ),
                 title: Text(
                   name,
@@ -298,7 +303,7 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: isNext ? const Color(0xFFC59B6D) : null,
+                    color: isNext ? goldColor : null,
                   ),
                 ),
               );
@@ -308,12 +313,12 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
         const SizedBox(height: 12),
         Card(
           color: cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
               children: [
                 SwitchListTile(
+                  activeColor: goldColor,
                   title: const Text('تنبيه قبل أذان الصلاة'),
                   subtitle: Text('التذكير قبل دخول الوقت بـ $_preAdhanMinutes دقيقة'),
                   value: _preAdhanEnabled,
@@ -330,6 +335,7 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
                       ChoiceChip(
                         label: const Text('10 دقائق'),
                         selected: _preAdhanMinutes == 10,
+                        selectedColor: primaryColor,
                         onSelected: (_) async {
                           setState(() => _preAdhanMinutes = 10);
                           await _savePrefs();
@@ -340,6 +346,7 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
                       ChoiceChip(
                         label: const Text('15 دقيقة'),
                         selected: _preAdhanMinutes == 15,
+                        selectedColor: primaryColor,
                         onSelected: (_) async {
                           setState(() => _preAdhanMinutes = 15);
                           await _savePrefs();
@@ -355,7 +362,6 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
         const SizedBox(height: 12),
         Card(
           color: cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(
@@ -367,9 +373,9 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'زاوية القبلة لمدينة $_selectedCity: ${qiblaDirection.toStringAsFixed(1)}°',
-                  style: const TextStyle(color: Color(0xFFC59B6D)),
+                  style: const TextStyle(color: goldColor),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 StreamBuilder<CompassEvent>(
                   stream: FlutterCompass.events,
                   builder: (context, snapshot) {
@@ -383,30 +389,125 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
                         ),
                       );
                     }
-                    final angle = (qiblaDirection - heading) * (math.pi / 180);
+                    final diff = ((qiblaDirection - heading + 540) % 360 - 180).abs();
+                    final isAligned = diff <= 5.0;
+                    final dialAngle = -heading * (math.pi / 180);
+                    final qiblaAngle = (qiblaDirection - heading) * (math.pi / 180);
+
                     return Column(
                       children: [
-                        Container(
-                          width: 170,
-                          height: 170,
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          width: 210,
+                          height: 210,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
+                            color: isDark
+                                ? const Color(0xFF1E0D0B)
+                                : const Color(0xFFFDF8F5),
                             border: Border.all(
-                              color: const Color(0xFFC59B6D),
-                              width: 3,
+                              color: isAligned
+                                  ? const Color(0xFFFFD54F)
+                                  : goldColor,
+                              width: isAligned ? 4.0 : 2.5,
                             ),
+                            boxShadow: [
+                              if (isAligned)
+                                BoxShadow(
+                                  color: const Color(0xFFFFD54F).withOpacity(0.5),
+                                  blurRadius: 22,
+                                  spreadRadius: 4,
+                                ),
+                            ],
                           ),
-                          child: Transform.rotate(
-                            angle: angle,
-                            child: Icon(
-                              Icons.navigation,
-                              size: 84,
-                              color: primaryColor,
-                            ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Transform.rotate(
+                                angle: dialAngle,
+                                child: SizedBox(
+                                  width: 190,
+                                  height: 190,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      const Positioned(
+                                        top: 6,
+                                        child: Text('ش',
+                                            style: TextStyle(
+                                                color: Colors.redAccent,
+                                                fontWeight: FontWeight.bold)),
+                                      ),
+                                      const Positioned(
+                                        bottom: 6,
+                                        child: Text('ج',
+                                            style: TextStyle(
+                                                color: goldColor,
+                                                fontWeight: FontWeight.bold)),
+                                      ),
+                                      const Positioned(
+                                        right: 8,
+                                        child: Text('ق',
+                                            style: TextStyle(
+                                                color: goldColor,
+                                                fontWeight: FontWeight.bold)),
+                                      ),
+                                      const Positioned(
+                                        left: 8,
+                                        child: Text('غ',
+                                            style: TextStyle(
+                                                color: goldColor,
+                                                fontWeight: FontWeight.bold)),
+                                      ),
+                                      Container(
+                                        width: 140,
+                                        height: 140,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: goldColor.withOpacity(0.25),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Transform.rotate(
+                                angle: qiblaAngle,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.mosque,
+                                      size: 32,
+                                      color: isAligned
+                                          ? const Color(0xFFFFD54F)
+                                          : primaryColor,
+                                    ),
+                                    Icon(
+                                      Icons.navigation,
+                                      size: 54,
+                                      color: isAligned
+                                          ? const Color(0xFFFFD54F)
+                                          : primaryColor,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Text('اتجاه الهاتف: ${heading.toStringAsFixed(0)}°'),
+                        const SizedBox(height: 12),
+                        Text(
+                          isAligned
+                              ? 'أنت متجه نحو القبلة تماماً'
+                              : 'اتجاه الهاتف: ${heading.toStringAsFixed(0)}°',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: isAligned ? goldColor : null,
+                          ),
+                        ),
                       ],
                     );
                   },
