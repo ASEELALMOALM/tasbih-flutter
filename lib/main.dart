@@ -8,7 +8,6 @@ import 'screens/adhkar_screen.dart';
 import 'screens/duas_screen.dart';
 import 'screens/reminders_screen.dart';
 
-
 void main() {
   runApp(const TasbihApp());
 }
@@ -245,19 +244,8 @@ class _HomeScreenState extends State<HomeScreen>
       bodyContent = AdhkarScreen(isDark: isDark);
     } else if (_selectedPage == 2) {
       bodyContent = DuasScreen(isDark: isDark);
-          } else {
-      bodyContent = RemindersScreen(isDark: isDark);
     } else {
-      bodyContent = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            'سنضيف التنبيهات الصوتية بالصلاة على النبي ﷺ في الخطوة التالية!',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.cairo(fontSize: 18),
-          ),
-        ),
-      );
+      bodyContent = RemindersScreen(isDark: isDark);
     }
 
     return Scaffold(
