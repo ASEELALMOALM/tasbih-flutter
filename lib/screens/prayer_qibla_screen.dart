@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_compass/flutter_compass.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 class PrayerQiblaScreen extends StatefulWidget {
   final bool isDark;
@@ -15,6 +20,11 @@ class PrayerQiblaScreen extends StatefulWidget {
 
 class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
   String _selectedCity = 'تعز';
+  bool _preAdhanAlert = false;
+  int _leadMinutes = 10;
+  Timer? _timer;
+  final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
 
   final Map<String, List<double>> _cities = {
     'تعز': [13.5795, 44.0209],
@@ -33,20 +43,82 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
   @override
   void initState() {
     super.initState();
-    _loadCity();
+    tzdata.initializeTimeZones();
+    _initNotif();
+    _loadPrefs();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
-  Future<void> _loadCity() async {
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _initNotif() async {
+    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    await _notifications
+        .initialize(const InitializationSettings(android: androidInit));
+  }
+
+  Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString('selected_city');
-    if (saved != null && _cities.containsKey(saved)) {
-      setState(() => _selectedCity = saved);
-    }
+    setState(() {
+      if (saved != null && _cities.containsKey(saved)) _selectedCity = saved;
+      _preAdhanAlert = prefs.getBool('pre_adhan') ?? false;
+      _leadMinutes = prefs.getInt('lead_minutes') ?? 10;
+    });
   }
 
-  Future<void> _saveCity(String city) async {
+  Future<void> _schedulePrePrayerAlerts(PrayerTimes pt) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('selected_city', city);
+    await prefs.setBool('pre_adhan', _preAdhanAlert);
+    await prefs.setInt('lead_minutes', _leadMinutes);
+
+    for (int id = 200; id < 210; id++) {
+      await _notifications.cancel(id);
+    }
+    if (!_preAdhanAlert) return;
+
+    final androidPlugin =
+        _notifications.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    await androidPlugin?.requestNotificationsPermission();
+
+    final list = [
+      ('الفجر', pt.fajr),
+      ('الظهر', pt.dhuhr),
+      ('العصر', pt.asr),
+      ('المغرب', pt.maghrib),
+      ('العشاء', pt.isha),
+    ];
+
+    int id = 200;
+    for (final item in list) {
+      final alertTime = item.$2.subtract(Duration(minutes: _leadMinutes));
+      if (alertTime.isAfter(DateTime.now())) {
+        await _notifications.zonedSchedule(
+          id++,
+          'اقترب وقت صلاة ${item.$1}',
+          'متبقي $_leadMinutes دقيقة على أذان ${item.$1}',
+          tz.TZDateTime.from(alertTime.toUtc(), tz.UTC),
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'pre_adhan_channel',
+              'تنبيه ما قبل الصلاة',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+      }
+    }
   }
 
   String _formatTime(DateTime dt) {
@@ -85,6 +157,18 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
     final next = prayerTimes.nextPrayer();
     final qiblaAngle = Qibla(myCoords).direction;
 
+    final nextTime = next != Prayer.none
+        ? prayerTimes.timeForPrayer(next)
+        : PrayerTimes(
+            myCoords,
+            DateComponents.from(DateTime.now().add(const Duration(days: 1))),
+            params,
+          ).fajr;
+    final diff =
+        nextTime != null ? nextTime.difference(DateTime.now()) : Duration.zero;
+    final countdownStr =
+        '${diff.inHours.toString().padLeft(2, '0')}:${(diff.inMinutes % 60).toString().padLeft(2, '0')}:${(diff.inSeconds % 60).toString().padLeft(2, '0')}';
+
     final prayers = [
       ('الفجر', prayerTimes.fajr, Prayer.fajr),
       ('الشروق', prayerTimes.sunrise, Prayer.sunrise),
@@ -97,7 +181,6 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // بطاقة التاريخ الهجري والميلادي + اختيار المدينة
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -111,23 +194,22 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
           ),
           child: Column(
             children: [
-              Text(
-                hijriStr,
-                style: GoogleFonts.cairo(
-                  color: warmCream,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                gregorianStr,
-                style: GoogleFonts.cairo(
-                  color: mutedGold,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Text(hijriStr,
+                  style: GoogleFonts.cairo(
+                      color: warmCream,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold)),
+              Text(gregorianStr,
+                  style: GoogleFonts.cairo(
+                      color: mutedGold,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              Text('المتبقي على الصلاة القادمة: $countdownStr',
+                  style: GoogleFonts.cairo(
+                      color: warmCream,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -143,12 +225,14 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
                   iconEnabledColor: warmCream,
                   style: GoogleFonts.cairo(color: warmCream, fontSize: 15),
                   items: _cities.keys.map((city) {
-                    return DropdownMenuItem(value: city, child: Text('المدينة: $city'));
+                    return DropdownMenuItem(
+                        value: city, child: Text('المدينة: $city'));
                   }).toList(),
-                  onChanged: (val) {
+                  onChanged: (val) async {
                     if (val != null) {
                       setState(() => _selectedCity = val);
-                      _saveCity(val);
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setString('selected_city', val);
                     }
                   },
                 ),
@@ -156,9 +240,48 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-
-        // مواقيت الصلاة
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: mutedGold.withOpacity(0.35)),
+          ),
+          child: Column(
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('تنبيه قبل الأذان',
+                    style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+                value: _preAdhanAlert,
+                activeColor: primaryMaroon,
+                onChanged: (val) {
+                  setState(() => _preAdhanAlert = val);
+                  _schedulePrePrayerAlerts(prayerTimes);
+                },
+              ),
+              if (_preAdhanAlert)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [10, 15].map((m) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: ChoiceChip(
+                        label: Text('قبل $m دقيقة'),
+                        selected: _leadMinutes == m,
+                        onSelected: (_) {
+                          setState(() => _leadMinutes = m);
+                          _schedulePrePrayerAlerts(prayerTimes);
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -169,13 +292,9 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'مواقيت الصلاة',
-                style: GoogleFonts.cairo(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              Text('مواقيت الصلاة',
+                  style: GoogleFonts.cairo(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
               ...prayers.map((p) {
                 final isNext = p.$3 == next;
@@ -188,29 +307,22 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
                         ? primaryMaroon.withOpacity(widget.isDark ? 0.5 : 0.14)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
-                    border: isNext
-                        ? Border.all(color: mutedGold)
-                        : null,
+                    border: isNext ? Border.all(color: mutedGold) : null,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        p.$1,
-                        style: GoogleFonts.cairo(
-                          fontSize: 16,
-                          fontWeight:
-                              isNext ? FontWeight.bold : FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        _formatTime(p.$2),
-                        style: GoogleFonts.cairo(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: widget.isDark ? mutedGold : primaryMaroon,
-                        ),
-                      ),
+                      Text(p.$1,
+                          style: GoogleFonts.cairo(
+                              fontSize: 16,
+                              fontWeight: isNext
+                                  ? FontWeight.bold
+                                  : FontWeight.w600)),
+                      Text(_formatTime(p.$2),
+                          style: GoogleFonts.cairo(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: widget.isDark ? mutedGold : primaryMaroon)),
                     ],
                   ),
                 );
@@ -218,9 +330,7 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-
-        // اتجاه القبلة
+        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -230,32 +340,32 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
           ),
           child: Column(
             children: [
-              Text(
-                'اتجاه القبلة من $_selectedCity',
-                style: GoogleFonts.cairo(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              Text('اتجاه القبلة الحي من $_selectedCity',
+                  style: GoogleFonts.cairo(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 6),
-              Text(
-                '${qiblaAngle.toStringAsFixed(1)}° من الشمال',
-                style: GoogleFonts.cairo(
-                  fontSize: 15,
-                  color: widget.isDark ? mutedGold : primaryMaroon,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Text('${qiblaAngle.toStringAsFixed(1)}° من الشمال',
+                  style: GoogleFonts.cairo(
+                      fontSize: 15,
+                      color: widget.isDark ? mutedGold : primaryMaroon,
+                      fontWeight: FontWeight.w600)),
               const SizedBox(height: 16),
-              SizedBox(
-                width: 170,
-                height: 170,
-                child: CustomPaint(
-                  painter: QiblaCompassPainter(
-                    angleDegrees: qiblaAngle,
-                    isDark: widget.isDark,
-                  ),
-                ),
+              StreamBuilder<CompassEvent>(
+                stream: FlutterCompass.events,
+                builder: (context, snapshot) {
+                  final heading = snapshot.data?.heading ?? 0.0;
+                  final needleAngle = qiblaAngle - heading;
+                  return SizedBox(
+                    width: 170,
+                    height: 170,
+                    child: CustomPaint(
+                      painter: QiblaCompassPainter(
+                        angleDegrees: needleAngle,
+                        isDark: widget.isDark,
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -268,7 +378,6 @@ class _PrayerQiblaScreenState extends State<PrayerQiblaScreen> {
 class QiblaCompassPainter extends CustomPainter {
   final double angleDegrees;
   final bool isDark;
-
   QiblaCompassPainter({required this.angleDegrees, required this.isDark});
 
   @override
@@ -276,49 +385,28 @@ class QiblaCompassPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2 - 8;
 
-    final ringPaint = Paint()
-      ..color = const Color(0xFFC59B6D)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = const Color(0xFFC59B6D)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
 
-    canvas.drawCircle(center, radius, ringPaint);
-
-    // حرف الشمال (ش) في الأعلى
-    final tp = TextPainter(
-      text: TextSpan(
-        text: 'ش',
-        style: TextStyle(
-          color: isDark ? const Color(0xFFEADEDA) : const Color(0xFF823329),
-          fontWeight: FontWeight.bold,
-          fontSize: 16,
-        ),
-      ),
-      textDirection: TextDirection.rtl,
-    )..layout();
-    tp.paint(canvas, Offset(center.dx - tp.width / 2, 12));
-
-    // سهم القبلة
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.rotate(angleDegrees * math.pi / 180);
 
-    final arrowPaint = Paint()
-      ..color = const Color(0xFF823329)
-      ..style = PaintingStyle.fill;
-
     final path = Path()
-      ..moveTo(0, -radius + 22)
-      ..lineTo(-11, 14)
+      ..moveTo(0, -radius + 18)
+      ..lineTo(-12, 14)
       ..lineTo(0, 4)
-      ..lineTo(11, 14)
+      ..lineTo(12, 14)
       ..close();
 
-    canvas.drawPath(path, arrowPaint);
-    canvas.drawCircle(
-      Offset.zero,
-      7,
-      Paint()..color = const Color(0xFFC59B6D),
-    );
+    canvas.drawPath(path, Paint()..color = const Color(0xFF823329));
+    canvas.drawCircle(Offset.zero, 7, Paint()..color = const Color(0xFFC59B6D));
     canvas.restore();
   }
 
