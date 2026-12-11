@@ -22,7 +22,6 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
           channel: 'stable'
           cache: true
 
@@ -51,15 +50,27 @@ jobs:
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(m)
 
-          gradle_path = "android/app/build.gradle"
-          if os.path.exists(gradle_path):
-              with open(gradle_path, "r", encoding="utf-8") as f:
+          kts_path = "android/app/build.gradle.kts"
+          groovy_path = "android/app/build.gradle"
+          if os.path.exists(kts_path):
+              with open(kts_path, "r", encoding="utf-8") as f:
                   g = f.read()
+              g = g.replace("flutter.compileSdkVersion", "36")
+              if "isCoreLibraryDesugaringEnabled" not in g:
+                  g = g.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
+              if "desugar_jdk_libs" not in g:
+                  g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              with open(kts_path, "w", encoding="utf-8") as f:
+                  f.write(g)
+          elif os.path.exists(groovy_path):
+              with open(groovy_path, "r", encoding="utf-8") as f:
+                  g = f.read()
+              g = g.replace("flutter.compileSdkVersion", "36")
               if "coreLibraryDesugaringEnabled" not in g:
                   g = g.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true", 1)
               if "desugar_jdk_libs" not in g:
-                  g += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
-              with open(gradle_path, "w", encoding="utf-8") as f:
+                  g += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+              with open(groovy_path, "w", encoding="utf-8") as f:
                   f.write(g)
           EOF
 
