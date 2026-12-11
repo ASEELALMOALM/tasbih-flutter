@@ -58,8 +58,7 @@ class _TasbihAppState extends State<TasbihApp> {
     const goldAccent = Color(0xFFC59B6D);
     const lightText = Color(0xFF2B120F);
     const darkText = Color(0xFFF5ECE9);
-
-    final cairoFontFamily = GoogleFonts.cairo().fontFamily;
+    const cairoFontFamily = 'Cairo';
 
     final lightTheme = ThemeData(
       useMaterial3: true,
@@ -75,15 +74,17 @@ class _TasbihAppState extends State<TasbihApp> {
         brightness: Brightness.light,
       ),
       scaffoldBackgroundColor: creamBg,
-      textTheme: GoogleFonts.cairoTextTheme(ThemeData.light().textTheme).apply(
-        bodyColor: lightText,
-        displayColor: lightText,
-      ),
-      appBarTheme: AppBarTheme(
+      textTheme: ThemeData.light().textTheme.apply(
+            fontFamily: cairoFontFamily,
+            bodyColor: lightText,
+            displayColor: lightText,
+          ),
+      appBarTheme: const AppBarTheme(
         backgroundColor: primaryMaroon,
         foregroundColor: Colors.white,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.cairo(
+        titleTextStyle: TextStyle(
+          fontFamily: cairoFontFamily,
           fontSize: 20,
           fontWeight: FontWeight.bold,
           color: Colors.white,
@@ -93,7 +94,8 @@ class _TasbihAppState extends State<TasbihApp> {
         backgroundColor: const Color(0xFFF7F1EF),
         indicatorColor: primaryMaroon.withOpacity(0.15),
         labelTextStyle: WidgetStateProperty.all(
-          GoogleFonts.cairo(
+          const TextStyle(
+            fontFamily: cairoFontFamily,
             fontSize: 12,
             fontWeight: FontWeight.w600,
             color: lightText,
@@ -116,15 +118,17 @@ class _TasbihAppState extends State<TasbihApp> {
         brightness: Brightness.dark,
       ),
       scaffoldBackgroundColor: const Color(0xFF1A0A08),
-      textTheme: GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme).apply(
-        bodyColor: darkText,
-        displayColor: darkText,
-      ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: const Color(0xFF2D1411),
+      textTheme: ThemeData.dark().textTheme.apply(
+            fontFamily: cairoFontFamily,
+            bodyColor: darkText,
+            displayColor: darkText,
+          ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF2D1411),
         foregroundColor: darkText,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.cairo(
+        titleTextStyle: TextStyle(
+          fontFamily: cairoFontFamily,
           fontSize: 20,
           fontWeight: FontWeight.bold,
           color: darkText,
@@ -134,7 +138,8 @@ class _TasbihAppState extends State<TasbihApp> {
         backgroundColor: const Color(0xFF230E0C),
         indicatorColor: goldAccent.withOpacity(0.25),
         labelTextStyle: WidgetStateProperty.all(
-          GoogleFonts.cairo(
+          const TextStyle(
+            fontFamily: cairoFontFamily,
             fontSize: 12,
             fontWeight: FontWeight.w600,
             color: darkText,
@@ -482,7 +487,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(
                       color: selected
                           ? Colors.white
-                          : (isDark ? const Color(0xFFF5ECE9) : const Color(0xFF2B120F)),
+                          : (isDark
+                              ? const Color(0xFFF5ECE9)
+                              : const Color(0xFF2B120F)),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
