@@ -6,17 +6,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data/app_data.dart';
 import 'screens/adhkar_screen.dart';
 import 'screens/duas_screen.dart';
+import 'screens/prayer_qibla_screen.dart';
 import 'screens/reminders_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/stats_screen.dart';
 
-void main() {
-  runApp(const TasbihApp());
-}
+void main() => runApp(const TasbihApp());
 
 class TasbihApp extends StatefulWidget {
   const TasbihApp({super.key});
-
   @override
   State<TasbihApp> createState() => _TasbihAppState();
 }
@@ -43,68 +41,60 @@ class _TasbihAppState extends State<TasbihApp> {
 
   @override
   Widget build(BuildContext context) {
-    const primaryMaroon = Color(0xFF823329);
-    const warmCream = Color(0xFFEADEDA);
-    final cairoFamily = GoogleFonts.cairo().fontFamily;
-
-    final lightTheme = ThemeData(
-      brightness: Brightness.light,
-      fontFamily: cairoFamily,
-      scaffoldBackgroundColor: warmCream,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: primaryMaroon,
-        primary: primaryMaroon,
-        surface: const Color(0xFFF7F1EF),
-        brightness: Brightness.light,
-      ),
-      textTheme: GoogleFonts.cairoTextTheme(ThemeData.light().textTheme).apply(
-        bodyColor: const Color(0xFF2B110E),
-        displayColor: const Color(0xFF2B110E),
-      ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: primaryMaroon,
-        foregroundColor: warmCream,
-        centerTitle: true,
-        titleTextStyle: GoogleFonts.cairo(
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-          color: warmCream,
-        ),
-      ),
-    );
-
-    final darkTheme = ThemeData(
-      brightness: Brightness.dark,
-      fontFamily: cairoFamily,
-      scaffoldBackgroundColor: const Color(0xFF1A0B09),
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: primaryMaroon,
-        primary: warmCream,
-        surface: const Color(0xFF2D1411),
-        brightness: Brightness.dark,
-      ),
-      textTheme: GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme).apply(
-        bodyColor: warmCream,
-        displayColor: warmCream,
-      ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: const Color(0xFF2D1411),
-        foregroundColor: warmCream,
-        centerTitle: true,
-        titleTextStyle: GoogleFonts.cairo(
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-          color: warmCream,
-        ),
-      ),
-    );
+    const maroon = Color(0xFF823329);
+    const cream = Color(0xFFEADEDA);
+    final cairo = GoogleFonts.cairo().fontFamily;
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'المسبحة الإلكترونية',
-      theme: lightTheme,
-      darkTheme: darkTheme,
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
+      theme: ThemeData(
+        brightness: Brightness.light,
+        fontFamily: cairo,
+        scaffoldBackgroundColor: cream,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: maroon,
+          primary: maroon,
+          surface: const Color(0xFFF7F1EF),
+          brightness: Brightness.light,
+        ),
+        textTheme: GoogleFonts.cairoTextTheme(ThemeData.light().textTheme).apply(
+          bodyColor: const Color(0xFF2B110E),
+          displayColor: const Color(0xFF2B110E),
+        ),
+        appBarTheme: AppBarTheme(
+          backgroundColor: maroon,
+          foregroundColor: cream,
+          centerTitle: true,
+          titleTextStyle: GoogleFonts.cairo(
+            fontSize: 20, fontWeight: FontWeight.bold, color: cream,
+          ),
+        ),
+      ),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        fontFamily: cairo,
+        scaffoldBackgroundColor: const Color(0xFF1A0B09),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: maroon,
+          primary: cream,
+          surface: const Color(0xFF2D1411),
+          brightness: Brightness.dark,
+        ),
+        textTheme: GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme).apply(
+          bodyColor: cream,
+          displayColor: cream,
+        ),
+        appBarTheme: AppBarTheme(
+          backgroundColor: const Color(0xFF2D1411),
+          foregroundColor: cream,
+          centerTitle: true,
+          titleTextStyle: GoogleFonts.cairo(
+            fontSize: 20, fontWeight: FontWeight.bold, color: cream,
+          ),
+        ),
+      ),
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: SplashScreen(
@@ -118,13 +108,7 @@ class _TasbihAppState extends State<TasbihApp> {
 class HomeScreen extends StatefulWidget {
   final bool isDark;
   final VoidCallback onToggleTheme;
-
-  const HomeScreen({
-    super.key,
-    required this.isDark,
-    required this.onToggleTheme,
-  });
-
+  const HomeScreen({super.key, required this.isDark, required this.onToggleTheme});
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -148,17 +132,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 100),
-    );
+    _animController = AnimationController(vsync: this, duration: const Duration(milliseconds: 100));
     _scaleAnimation = Tween<double>(begin: 1.0, end: 0.92).animate(
       CurvedAnimation(parent: _animController, curve: Curves.easeInOut),
     );
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 350),
-    );
+    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 350));
     _loadData();
   }
 
@@ -226,20 +204,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          title: Text('إضافة ذكر للمسبحة',
-              style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+          title: Text('إضافة ذكر للمسبحة', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
           content: TextField(
             controller: ctrl,
-            decoration: const InputDecoration(
-              labelText: 'اكتب الذكر هنا',
-              border: OutlineInputBorder(),
-            ),
+            decoration: const InputDecoration(labelText: 'اكتب الذكر هنا', border: OutlineInputBorder()),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
             ElevatedButton(
               onPressed: () async {
                 final text = ctrl.text.trim();
@@ -283,10 +254,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           content: Text(
             'ما شاء الله! أتممت $_target تسبيحة',
             textAlign: TextAlign.center,
-            style: GoogleFonts.cairo(
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFFEADEDA),
-            ),
+            style: GoogleFonts.cairo(fontWeight: FontWeight.bold, color: const Color(0xFFEADEDA)),
           ),
           duration: const Duration(seconds: 2),
           backgroundColor: const Color(0xFF823329),
@@ -311,29 +279,30 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final isDark = widget.isDark;
-    const primaryMaroon = Color(0xFF823329);
-    const warmCream = Color(0xFFEADEDA);
-    const mutedGold = Color(0xFFC59B6D);
-    final cardColor =
-        isDark ? const Color(0xFF2D1411) : const Color(0xFFF7F1EF);
+    const maroon = Color(0xFF823329);
+    const cream = Color(0xFFEADEDA);
+    const gold = Color(0xFFC59B6D);
+    final cardColor = isDark ? const Color(0xFF2D1411) : const Color(0xFFF7F1EF);
 
     final titles = [
       'المسبحة الإلكترونية',
       'أذكار الصباح والمساء',
       'الأدعية وأدعيتي',
+      'الصلاة والقبلة',
       'الإحصائيات',
       'التنبيهات الصوتية',
     ];
 
     Widget bodyContent;
     if (_selectedPage == 0) {
-      bodyContent = _buildTasbihView(
-          isDark, cardColor, primaryMaroon, warmCream, mutedGold);
+      bodyContent = _buildTasbihView(isDark, cardColor, maroon, cream, gold);
     } else if (_selectedPage == 1) {
       bodyContent = AdhkarScreen(isDark: isDark);
     } else if (_selectedPage == 2) {
       bodyContent = DuasScreen(isDark: isDark);
     } else if (_selectedPage == 3) {
+      bodyContent = PrayerQiblaScreen(isDark: isDark);
+    } else if (_selectedPage == 4) {
       bodyContent = StatsScreen(
         isDark: isDark,
         todayCount: _todayCount,
@@ -350,14 +319,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         title: Text(titles[_selectedPage]),
         actions: [
           IconButton(
-            tooltip: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
             icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
             onPressed: widget.onToggleTheme,
           ),
         ],
       ),
       drawer: Drawer(
-        backgroundColor: isDark ? const Color(0xFF1A0B09) : warmCream,
+        backgroundColor: isDark ? const Color(0xFF1A0B09) : cream,
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
@@ -373,31 +341,21 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  const Icon(Icons.mosque, color: mutedGold, size: 38),
+                  const Icon(Icons.mosque, color: gold, size: 38),
                   const SizedBox(height: 8),
-                  Text(
-                    'المسبحة الإلكترونية',
-                    style: GoogleFonts.cairo(
-                      color: warmCream,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    'اليوم: $_todayCount  •  السلسلة: $_streakDays يوم',
-                    style: GoogleFonts.cairo(
-                      color: warmCream.withOpacity(0.8),
-                      fontSize: 13,
-                    ),
-                  ),
+                  Text('المسبحة الإلكترونية',
+                      style: GoogleFonts.cairo(color: cream, fontSize: 20, fontWeight: FontWeight.bold)),
+                  Text('اليوم: $_todayCount  •  السلسلة: $_streakDays يوم',
+                      style: GoogleFonts.cairo(color: cream.withOpacity(0.8), fontSize: 13)),
                 ],
               ),
             ),
             _drawerItem(Icons.touch_app, 'المسبحة الإلكترونية', 0, isDark),
             _drawerItem(Icons.wb_sunny_outlined, 'أذكار الصباح والمساء', 1, isDark),
             _drawerItem(Icons.menu_book, 'الأدعية وأدعيتي', 2, isDark),
-            _drawerItem(Icons.bar_chart, 'الإحصائيات', 3, isDark),
-            _drawerItem(Icons.notifications_active_outlined, 'التنبيهات الصوتية', 4, isDark),
+            _drawerItem(Icons.explore_outlined, 'الصلاة والقبلة', 3, isDark),
+            _drawerItem(Icons.bar_chart, 'الإحصائيات', 4, isDark),
+            _drawerItem(Icons.notifications_active_outlined, 'التنبيهات الصوتية', 5, isDark),
           ],
         ),
       ),
@@ -407,7 +365,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: IgnorePointer(
               child: CustomPaint(
                 painter: IslamicPatternPainter(
-                  color: (isDark ? warmCream : primaryMaroon).withOpacity(0.045),
+                  color: (isDark ? cream : maroon).withOpacity(0.045),
                 ),
               ),
             ),
@@ -415,30 +373,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           bodyContent,
         ],
       ),
-      bottomNavigationBar: _selectedPage < 4
+      bottomNavigationBar: _selectedPage < 5
           ? NavigationBar(
               selectedIndex: _selectedPage,
               backgroundColor: cardColor,
-              indicatorColor: primaryMaroon.withOpacity(0.22),
-              onDestinationSelected: (idx) =>
-                  setState(() => _selectedPage = idx),
+              indicatorColor: maroon.withOpacity(0.22),
+              onDestinationSelected: (idx) => setState(() => _selectedPage = idx),
               destinations: const [
-                NavigationDestination(
-                    icon: Icon(Icons.touch_app_outlined),
-                    selectedIcon: Icon(Icons.touch_app),
-                    label: 'المسبحة'),
-                NavigationDestination(
-                    icon: Icon(Icons.wb_sunny_outlined),
-                    selectedIcon: Icon(Icons.wb_sunny),
-                    label: 'الأذكار'),
-                NavigationDestination(
-                    icon: Icon(Icons.menu_book_outlined),
-                    selectedIcon: Icon(Icons.menu_book),
-                    label: 'الأدعية'),
-                NavigationDestination(
-                    icon: Icon(Icons.bar_chart_outlined),
-                    selectedIcon: Icon(Icons.bar_chart),
-                    label: 'الإحصائيات'),
+                NavigationDestination(icon: Icon(Icons.touch_app_outlined), selectedIcon: Icon(Icons.touch_app), label: 'المسبحة'),
+                NavigationDestination(icon: Icon(Icons.wb_sunny_outlined), selectedIcon: Icon(Icons.wb_sunny), label: 'الأذكار'),
+                NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'الأدعية'),
+                NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'الصلاة'),
+                NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: 'إحصائيات'),
               ],
             )
           : null,
@@ -447,17 +393,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Widget _drawerItem(IconData icon, String title, int index, bool isDark) {
     final selected = _selectedPage == index;
-    final activeColor =
-        isDark ? const Color(0xFFEADEDA) : const Color(0xFF823329);
+    final activeColor = isDark ? const Color(0xFFEADEDA) : const Color(0xFF823329);
     return ListTile(
       leading: Icon(icon, color: selected ? activeColor : null),
-      title: Text(
-        title,
-        style: GoogleFonts.cairo(
-          fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-          color: selected ? activeColor : null,
-        ),
-      ),
+      title: Text(title,
+          style: GoogleFonts.cairo(
+            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+            color: selected ? activeColor : null,
+          )),
       selected: selected,
       onTap: () {
         setState(() => _selectedPage = index);
@@ -466,13 +409,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildTasbihView(bool isDark, Color cardColor, Color primaryMaroon,
-      Color warmCream, Color mutedGold) {
+  Widget _buildTasbihView(bool isDark, Color cardColor, Color maroon, Color cream, Color gold) {
     final double progress = _target > 0
-        ? ((_currentCount % _target == 0 && _currentCount > 0)
-                ? _target
-                : _currentCount % _target) /
-            _target
+        ? ((_currentCount % _target == 0 && _currentCount > 0) ? _target : _currentCount % _target) / _target
         : 1.0;
 
     return GestureDetector(
@@ -485,15 +424,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'اليوم: $_todayCount  |  الكل: $_totalCount',
-                  style: GoogleFonts.cairo(
-                    fontSize: 13,
-                    color: isDark
-                        ? warmCream.withOpacity(0.75)
-                        : primaryMaroon.withOpacity(0.85),
-                  ),
-                ),
+                Text('اليوم: $_todayCount  |  الكل: $_totalCount',
+                    style: GoogleFonts.cairo(fontSize: 13, color: isDark ? cream.withOpacity(0.75) : maroon.withOpacity(0.85))),
                 DropdownButton<int>(
                   value: _target,
                   underline: const SizedBox(),
@@ -518,23 +450,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: mutedGold.withOpacity(0.45)),
+                border: Border.all(color: gold.withOpacity(0.45)),
               ),
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      _currentDhikr,
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.cairo(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    child: Text(_currentDhikr, textAlign: TextAlign.center,
+                        style: GoogleFonts.cairo(fontSize: 22, fontWeight: FontWeight.bold)),
                   ),
                   IconButton(
-                    tooltip: 'إضافة ذكر جديد',
-                    icon: Icon(Icons.add_circle_outline, color: mutedGold),
+                    icon: Icon(Icons.add_circle_outline, color: gold),
                     onPressed: _addCustomTasbih,
                   ),
                 ],
@@ -558,10 +483,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           height: 210 + (v * 52),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: mutedGold.withOpacity((1 - v) * 0.7),
-                              width: 3,
-                            ),
+                            border: Border.all(color: gold.withOpacity((1 - v) * 0.7), width: 3),
                           ),
                         );
                       },
@@ -576,12 +498,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           return CircularProgressIndicator(
                             value: value,
                             strokeWidth: 9,
-                            backgroundColor: isDark
-                                ? warmCream.withOpacity(0.15)
-                                : primaryMaroon.withOpacity(0.18),
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              isDark ? mutedGold : primaryMaroon,
-                            ),
+                            backgroundColor: isDark ? cream.withOpacity(0.15) : maroon.withOpacity(0.18),
+                            valueColor: AlwaysStoppedAnimation<Color>(isDark ? gold : maroon),
                           );
                         },
                       ),
@@ -591,8 +509,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       height: 196,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(
-                            color: mutedGold.withOpacity(0.5), width: 1.5),
+                        border: Border.all(color: gold.withOpacity(0.5), width: 1.5),
                         gradient: const LinearGradient(
                           colors: [Color(0xFF823329), Color(0xFF5A211A)],
                           begin: Alignment.topLeft,
@@ -600,14 +517,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         ),
                       ),
                       alignment: Alignment.center,
-                      child: Text(
-                        '$_currentCount',
-                        style: GoogleFonts.cairo(
-                          fontSize: 50,
-                          fontWeight: FontWeight.bold,
-                          color: warmCream,
-                        ),
-                      ),
+                      child: Text('$_currentCount',
+                          style: GoogleFonts.cairo(fontSize: 50, fontWeight: FontWeight.bold, color: cream)),
                     ),
                   ],
                 ),
@@ -617,32 +528,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                Row(
-                  children: [
-                    Text('اللمس بالكل', style: GoogleFonts.cairo(fontSize: 13)),
-                    Switch(
-                      value: _tapAnywhere,
-                      activeColor: primaryMaroon,
-                      onChanged: (val) {
-                        setState(() => _tapAnywhere = val);
-                        _saveData();
-                      },
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Text('صوت النقرة', style: GoogleFonts.cairo(fontSize: 13)),
-                    Switch(
-                      value: _clickSound,
-                      activeColor: primaryMaroon,
-                      onChanged: (val) {
-                        setState(() => _clickSound = val);
-                        _saveData();
-                      },
-                    ),
-                  ],
-                ),
+                Row(children: [
+                  Text('اللمس بالكل', style: GoogleFonts.cairo(fontSize: 13)),
+                  Switch(value: _tapAnywhere, activeColor: maroon, onChanged: (v) { setState(() => _tapAnywhere = v); _saveData(); }),
+                ]),
+                Row(children: [
+                  Text('صوت النقرة', style: GoogleFonts.cairo(fontSize: 13)),
+                  Switch(value: _clickSound, activeColor: maroon, onChanged: (v) { setState(() => _clickSound = v); _saveData(); }),
+                ]),
               ],
             ),
             const Spacer(),
@@ -654,12 +547,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     icon: const Icon(Icons.swap_horiz),
                     label: const Text('تغيير الذكر'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryMaroon,
-                      foregroundColor: warmCream,
+                      backgroundColor: maroon,
+                      foregroundColor: cream,
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
                 ),
@@ -670,12 +561,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     icon: const Icon(Icons.refresh),
                     label: const Text('تصفير'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark ? warmCream : primaryMaroon,
-                      side: BorderSide(color: isDark ? warmCream : primaryMaroon),
+                      foregroundColor: isDark ? cream : maroon,
+                      side: BorderSide(color: isDark ? cream : maroon),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
                 ),
@@ -695,21 +584,15 @@ class IslamicPatternPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-
+    final paint = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.1;
     const step = 64.0;
     for (double x = 0; x < size.width + step; x += step) {
       for (double y = 0; y < size.height + step; y += step) {
-        final rect = Rect.fromCenter(center: Offset(x, y), width: 28, height: 28);
-        canvas.drawRect(rect, paint);
+        canvas.drawRect(Rect.fromCenter(center: Offset(x, y), width: 28, height: 28), paint);
         canvas.save();
         canvas.translate(x, y);
         canvas.rotate(0.785398);
-        canvas.drawRect(
-            Rect.fromCenter(center: Offset.zero, width: 28, height: 28), paint);
+        canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: 28, height: 28), paint);
         canvas.restore();
       }
     }
