@@ -28,16 +28,40 @@ jobs:
 
       - name: Generate Android project files
         run: |
-          flutter create --platforms=android --org com.example --project-name tasbih_app .
-          if [ -f assets/ic_launcher.xml ]; then
-            mkdir -p android/app/src/main/res/drawable
-            cp assets/ic_launcher.xml android/app/src/main/res/drawable/ic_launcher.xml
-            sed -i 's/android:icon="@mipmap\/ic_launcher"/android:icon="@drawable\/ic_launcher"/' android/app/src/main/AndroidManifest.xml
-          fi
-          sed -i 's/android:label="[^"]*"/android:label="المسبحة الإلكترونية"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/<application/<uses-permission android:name="android.permission.POST_NOTIFICATIONS"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/compileOptions {/compileOptions {\n        coreLibraryDesugaringEnabled true/' android/app/build.gradle
-          echo -e "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}" >> android/app/build.gradle
+          rm -rf android
+          flutter create --platforms=android --org com.example --project-name tasbih_app /tmp/tpl
+          cp -r /tmp/tpl/android ./android
+          python3 - << 'EOF'
+          import os, re, shutil
+
+          if os.path.exists("assets/ic_launcher.xml"):
+              os.makedirs("android/app/src/main/res/drawable", exist_ok=True)
+              shutil.copy("assets/ic_launcher.xml", "android/app/src/main/res/drawable/ic_launcher.xml")
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              m = f.read()
+
+          m = re.sub(r'android:label="[^"]*"', 'android:label="المسبحة الإلكترونية"', m)
+          if os.path.exists("assets/ic_launcher.xml"):
+              m = m.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@drawable/ic_launcher"')
+          if "POST_NOTIFICATIONS" not in m:
+              m = m.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application', 1)
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(m)
+
+          gradle_path = "android/app/build.gradle"
+          if os.path.exists(gradle_path):
+              with open(gradle_path, "r", encoding="utf-8") as f:
+                  g = f.read()
+              if "coreLibraryDesugaringEnabled" not in g:
+                  g = g.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true", 1)
+              if "desugar_jdk_libs" not in g:
+                  g += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
+              with open(gradle_path, "w", encoding="utf-8") as f:
+                  f.write(g)
+          EOF
 
       - name: Install dependencies
         run: flutter pub get
