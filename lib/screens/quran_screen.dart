@@ -5,131 +5,164 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class QuranScreen extends StatefulWidget {
-  final bool isDark;
-  const QuranScreen({super.key, required this.isDark});
+  const QuranScreen({super.key});
 
   @override
   State<QuranScreen> createState() => _QuranScreenState();
 }
 
 class _QuranScreenState extends State<QuranScreen> {
-  String _search = '';
-  int? _lastSurah;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  int? _lastReadSurah;
 
   @override
   void initState() {
     super.initState();
-    _loadLastSurah();
+    _loadLastRead();
   }
 
-  Future<void> _loadLastSurah() async {
+  Future<void> _loadLastRead() async {
     final prefs = await SharedPreferences.getInstance();
-    setState(() => _lastSurah = prefs.getInt('last_surah'));
+    if (!mounted) return;
+    setState(() {
+      _lastReadSurah = prefs.getInt('last_read_surah');
+    });
   }
 
   Future<void> _openSurah(int surahNumber) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('last_surah', surahNumber);
-    setState(() => _lastSurah = surahNumber);
+    await prefs.setInt('last_read_surah', surahNumber);
     if (!mounted) return;
-    Navigator.push(
+    setState(() => _lastReadSurah = surahNumber);
+
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: SurahDetailScreen(
-            surahNumber: surahNumber,
-            isDark: widget.isDark,
-          ),
-        ),
+        builder: (_) => SurahDetailScreen(surahNumber: surahNumber),
       ),
     );
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    const primaryMaroon = Color(0xFF823329);
-    const warmCream = Color(0xFFEADEDA);
-    const mutedGold = Color(0xFFC59B6D);
-    final cardColor =
-        widget.isDark ? const Color(0xFF2D1411) : const Color(0xFFF7F1EF);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final cardColor = isDark ? const Color(0xFF2D1411) : Colors.white;
 
     final surahs = List.generate(114, (i) => i + 1).where((s) {
-      if (_search.trim().isEmpty) return true;
-      return quran.getSurahNameArabic(s).contains(_search.trim());
+      if (_searchQuery.isEmpty) return true;
+      final ar = quran.getSurahNameArabic(s);
+      final en = quran.getSurahName(s).toLowerCase();
+      return ar.contains(_searchQuery) ||
+          en.contains(_searchQuery.toLowerCase()) ||
+          s.toString() == _searchQuery;
     }).toList();
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
           child: TextField(
+            controller: _searchController,
+            onChanged: (v) => setState(() => _searchQuery = v.trim()),
             decoration: InputDecoration(
-              hintText: 'ابحث عن اسم السورة...',
+              hintText: 'ابحث باسم السورة أو رقمها...',
               prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
               filled: true,
               fillColor: cardColor,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
               ),
             ),
-            onChanged: (val) => setState(() => _search = val),
           ),
         ),
-        if (_lastSurah != null)
+        if (_lastReadSurah != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: ListTile(
-              tileColor: primaryMaroon,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
-              leading: const Icon(Icons.bookmark, color: mutedGold),
-              title: Text(
-                'متابعة القراءة: سورة ${quran.getSurahNameArabic(_lastSurah!)}',
-                style: GoogleFonts.cairo(
-                    color: warmCream, fontWeight: FontWeight.bold),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: InkWell(
+              onTap: () => _openSurah(_lastReadSurah!),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: primaryColor,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.bookmark, color: Color(0xFFC59B6D)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'متابعة القراءة: سورة ${quran.getSurahNameArabic(_lastReadSurah!)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward_ios,
+                        color: Colors.white70, size: 16),
+                  ],
+                ),
               ),
-              trailing: const Icon(Icons.arrow_forward_ios,
-                  color: warmCream, size: 16),
-              onTap: () => _openSurah(_lastSurah!),
             ),
           ),
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             itemCount: surahs.length,
             itemBuilder: (context, index) {
               final s = surahs[index];
-              final place = quran.getPlaceOfRevelation(s) == 'Makkah'
-                  ? 'مكية'
-                  : 'مدنية';
-              final count = quran.getVerseCount(s);
+              final isMakki = quran.getPlaceOfRevelation(s) == 'Makkah';
+              final verses = quran.getVerseCount(s);
 
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: mutedGold.withOpacity(0.25)),
-                ),
+              return Card(
+                color: cardColor,
+                margin: const EdgeInsets.only(bottom: 8),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
                 child: ListTile(
+                  onTap: () => _openSurah(s),
                   leading: CircleAvatar(
-                    backgroundColor: primaryMaroon,
-                    foregroundColor: warmCream,
-                    child: Text('$s',
-                        style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+                    backgroundColor: primaryColor.withOpacity(0.15),
+                    child: Text(
+                      '$s',
+                      style: TextStyle(
+                        color: primaryColor,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   title: Text(
                     'سورة ${quran.getSurahNameArabic(s)}',
-                    style: GoogleFonts.cairo(
+                    style: const TextStyle(
                         fontWeight: FontWeight.bold, fontSize: 17),
                   ),
-                  subtitle: Text('$place  •  $count آية',
-                      style: GoogleFonts.cairo(fontSize: 13)),
-                  trailing: Icon(Icons.menu_book_outlined,
-                      color: widget.isDark ? mutedGold : primaryMaroon),
-                  onTap: () => _openSurah(s),
+                  subtitle: Text(
+                    '${isMakki ? 'مكية' : 'مدنية'} • $verses آية',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  trailing: const Icon(Icons.menu_book_rounded,
+                      color: Color(0xFFC59B6D)),
                 ),
               );
             },
@@ -142,79 +175,99 @@ class _QuranScreenState extends State<QuranScreen> {
 
 class SurahDetailScreen extends StatefulWidget {
   final int surahNumber;
-  final bool isDark;
-  const SurahDetailScreen(
-      {super.key, required this.surahNumber, required this.isDark});
+  const SurahDetailScreen({super.key, required this.surahNumber});
 
   @override
   State<SurahDetailScreen> createState() => _SurahDetailScreenState();
 }
 
 class _SurahDetailScreenState extends State<SurahDetailScreen> {
-  double _fontSize = 24;
+  double _fontSize = 24.0;
 
   @override
   Widget build(BuildContext context) {
-    const primaryMaroon = Color(0xFF823329);
-    const mutedGold = Color(0xFFC59B6D);
-    final count = quran.getVerseCount(widget.surahNumber);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final verseCount = quran.getVerseCount(widget.surahNumber);
     final showBasmala = widget.surahNumber != 1 && widget.surahNumber != 9;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('سورة ${quran.getSurahNameArabic(widget.surahNumber)}'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.text_decrease),
-            onPressed: () => setState(() {
-              if (_fontSize > 16) _fontSize -= 2;
-            }),
-          ),
-          IconButton(
-            icon: const Icon(Icons.text_increase),
-            onPressed: () => setState(() {
-              if (_fontSize < 36) _fontSize += 2;
-            }),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          if (showBasmala)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 18),
-              child: Text(
-                quran.basmala,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.amiriQuran(
-                  fontSize: _fontSize + 2,
-                  color: widget.isDark ? mutedGold : primaryMaroon,
-                ),
-              ),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('سورة ${quran.getSurahNameArabic(widget.surahNumber)}'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.text_decrease),
+              onPressed: () => setState(() {
+                if (_fontSize > 18) _fontSize -= 2;
+              }),
             ),
-          ...List.generate(count, (i) {
-            final v = i + 1;
-            final verse =
-                quran.getVerse(widget.surahNumber, v, verseEndSymbol: true);
-            return InkWell(
-              onLongPress: () => Share.share(
-                '$verse\n[سورة ${quran.getSurahNameArabic(widget.surahNumber)}: $v]',
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+            IconButton(
+              icon: const Icon(Icons.text_increase),
+              onPressed: () => setState(() {
+                if (_fontSize < 36) _fontSize += 2;
+              }),
+            ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (showBasmala)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 18),
                 child: Text(
-                  verse,
-                  textAlign: TextAlign.justify,
+                  quran.basmala,
+                  textAlign: TextAlign.center,
                   style: GoogleFonts.amiriQuran(
-                    fontSize: _fontSize,
-                    height: 2.1,
+                    fontSize: _fontSize + 2,
+                    color: const Color(0xFFC59B6D),
                   ),
                 ),
               ),
-            );
-          }),
-        ],
+            ...List.generate(verseCount, (index) {
+              final verseNum = index + 1;
+              final verseText = quran.getVerse(
+                widget.surahNumber,
+                verseNum,
+                verseEndSymbol: true,
+              );
+              return InkWell(
+                onLongPress: () {
+                  Share.share(
+                    '$verseText\n[سورة ${quran.getSurahNameArabic(widget.surahNumber)} - آية $verseNum]',
+                  );
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: isDark ? Colors.white12 : Colors.black12,
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    verseText,
+                    textAlign: TextAlign.justify,
+                    style: GoogleFonts.amiriQuran(
+                      fontSize: _fontSize,
+                      height: 2.0,
+                    ),
+                  ),
+                ),
+              );
+            }),
+            const SizedBox(height: 16),
+            const Text(
+              'ملاحظة: اضغط مطوّلاً على أي آية لمشاركتها',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: Color(0xFFC59B6D)),
+            ),
+          ],
+        ),
       ),
     );
   }
