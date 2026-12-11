@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quran/quran.dart' as quran;
-import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/app_data.dart';
@@ -14,6 +13,7 @@ import 'screens/quran_screen.dart';
 import 'screens/reminders_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/stats_screen.dart';
+import 'widgets/share_card_sheet.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -397,214 +397,285 @@ class _HomeScreenState extends State<HomeScreen> {
     final currentCount = _dhikrCounts[currentText] ?? 0;
     final progress = _target > 0 ? (currentCount % _target) / _target : 0.0;
 
-    final content = Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        children: [
-          Card(
-            color: cardColor,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  const Icon(Icons.auto_awesome,
-                      color: Color(0xFFC59B6D), size: 22),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'آية اليوم • سورة ${quran.getSurahNameArabic(_dailyVerse.surahNumber)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFFC59B6D),
-                            fontWeight: FontWeight.bold,
+    final dayIndex =
+        DateTime.now().difference(DateTime(2026, 1, 1)).inDays.abs();
+    final dailyDua = AppData.defaultDuas[dayIndex % AppData.defaultDuas.length];
+
+    final content = LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  children: [
+                    Card(
+                      color: cardColor,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.auto_awesome,
+                                color: Color(0xFFC59B6D), size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'آية اليوم • سورة ${quran.getSurahNameArabic(_dailyVerse.surahNumber)}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFFC59B6D),
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    _dailyVerse.verse,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.amiriQuran(fontSize: 15),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.share, size: 19),
+                              onPressed: () => ShareCardSheet.show(
+                                context,
+                                title:
+                                    'آية اليوم • سورة ${quran.getSurahNameArabic(_dailyVerse.surahNumber)}',
+                                body: _dailyVerse.verse,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Card(
+                      color: cardColor,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.volunteer_activism,
+                                color: Color(0xFFC59B6D), size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'دعاء اليوم • ${dailyDua.title}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFFC59B6D),
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    dailyDua.text,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.share, size: 19),
+                              onPressed: () => ShareCardSheet.show(
+                                context,
+                                title: dailyDua.title,
+                                body: dailyDua.text,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: _showDhikrPicker,
+                      borderRadius: BorderRadius.circular(18),
+                      child: Card(
+                        color: primaryColor,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18)),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  currentText,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              const Icon(Icons.keyboard_arrow_down,
+                                  color: Colors.white70),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _dailyVerse.verse,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.amiriQuran(fontSize: 15),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [33, 100, 0].map((val) {
+                        final selected = _target == val;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                          child: ChoiceChip(
+                            label: Text(
+                              val == 0 ? 'مفتوح' : '$val',
+                              style: TextStyle(
+                                color: selected
+                                    ? Colors.white
+                                    : (isDark
+                                        ? const Color(0xFFF5ECE9)
+                                        : const Color(0xFF2B120F)),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            selectedColor: primaryColor,
+                            selected: selected,
+                            onSelected: (_) => setState(() => _target = val),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: GestureDetector(
+                    onTap: _incrementCount,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: 205,
+                          height: 205,
+                          child: CircularProgressIndicator(
+                            value: _target == 0 ? 1.0 : progress,
+                            strokeWidth: 10,
+                            backgroundColor: primaryColor.withOpacity(0.15),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                                Color(0xFFC59B6D)),
+                          ),
+                        ),
+                        Container(
+                          width: 175,
+                          height: 175,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: primaryColor,
+                            boxShadow: [
+                              BoxShadow(
+                                color: primaryColor.withOpacity(0.35),
+                                blurRadius: 18,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                '$currentCount',
+                                style: const TextStyle(
+                                  fontSize: 46,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              Text(
+                                _target > 0
+                                    ? 'الهدف: $_target'
+                                    : 'تسبيح مفتوح',
+                                style: const TextStyle(
+                                  color: Color(0xFFEADEDA),
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.share, size: 20),
-                    onPressed: () => Share.share(
-                      '${_dailyVerse.verse}\n[سورة ${quran.getSurahNameArabic(_dailyVerse.surahNumber)}]',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          InkWell(
-            onTap: _showDhikrPicker,
-            borderRadius: BorderRadius.circular(18),
-            child: Card(
-              color: primaryColor,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18)),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                child: Row(
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    Expanded(
-                      child: Text(
-                        currentText,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                    IconButton(
+                      tooltip: 'تصفير العداد',
+                      icon: const Icon(Icons.refresh),
+                      onPressed: _resetCurrentCount,
                     ),
-                    const Icon(Icons.keyboard_arrow_down, color: Colors.white70),
+                    IconButton(
+                      tooltip: 'اللمس في أي مكان',
+                      icon: Icon(
+                        _tapAnywhere
+                            ? Icons.touch_app
+                            : Icons.touch_app_outlined,
+                        color: _tapAnywhere ? const Color(0xFFC59B6D) : null,
+                      ),
+                      onPressed: () async {
+                        final prefs = await SharedPreferences.getInstance();
+                        setState(() => _tapAnywhere = !_tapAnywhere);
+                        await prefs.setBool('tap_anywhere', _tapAnywhere);
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'الصوت',
+                      icon: Icon(
+                          _soundEnabled ? Icons.volume_up : Icons.volume_off),
+                      onPressed: () async {
+                        final prefs = await SharedPreferences.getInstance();
+                        setState(() => _soundEnabled = !_soundEnabled);
+                        await prefs.setBool('sound_enabled', _soundEnabled);
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'وضع التركيز الكامل',
+                      icon: const Icon(Icons.fullscreen),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => _FullscreenTasbihPage(
+                              dhikrText: currentText,
+                              initialCount: currentCount,
+                              onTapIncrement: _incrementCount,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [33, 100, 0].map((val) {
-              final selected = _target == val;
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: ChoiceChip(
-                  label: Text(
-                    val == 0 ? 'مفتوح' : '$val',
-                    style: TextStyle(
-                      color: selected
-                          ? Colors.white
-                          : (isDark
-                              ? const Color(0xFFF5ECE9)
-                              : const Color(0xFF2B120F)),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  selectedColor: primaryColor,
-                  selected: selected,
-                  onSelected: (_) => setState(() => _target = val),
-                ),
-              );
-            }).toList(),
-          ),
-          const Spacer(),
-          GestureDetector(
-            onTap: _incrementCount,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: 210,
-                  height: 210,
-                  child: CircularProgressIndicator(
-                    value: _target == 0 ? 1.0 : progress,
-                    strokeWidth: 10,
-                    backgroundColor: primaryColor.withOpacity(0.15),
-                    valueColor:
-                        const AlwaysStoppedAnimation<Color>(Color(0xFFC59B6D)),
-                  ),
-                ),
-                Container(
-                  width: 180,
-                  height: 180,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: primaryColor,
-                    boxShadow: [
-                      BoxShadow(
-                        color: primaryColor.withOpacity(0.35),
-                        blurRadius: 18,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        '$currentCount',
-                        style: const TextStyle(
-                          fontSize: 48,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        _target > 0 ? 'الهدف: $_target' : 'تسبيح مفتوح',
-                        style: const TextStyle(
-                          color: Color(0xFFEADEDA),
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ],
             ),
           ),
-          const Spacer(),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              IconButton(
-                tooltip: 'تصفير العداد',
-                icon: const Icon(Icons.refresh),
-                onPressed: _resetCurrentCount,
-              ),
-              IconButton(
-                tooltip: 'اللمس في أي مكان',
-                icon: Icon(
-                  _tapAnywhere ? Icons.touch_app : Icons.touch_app_outlined,
-                  color: _tapAnywhere ? const Color(0xFFC59B6D) : null,
-                ),
-                onPressed: () async {
-                  final prefs = await SharedPreferences.getInstance();
-                  setState(() => _tapAnywhere = !_tapAnywhere);
-                  await prefs.setBool('tap_anywhere', _tapAnywhere);
-                },
-              ),
-              IconButton(
-                tooltip: 'الصوت',
-                icon: Icon(_soundEnabled ? Icons.volume_up : Icons.volume_off),
-                onPressed: () async {
-                  final prefs = await SharedPreferences.getInstance();
-                  setState(() => _soundEnabled = !_soundEnabled);
-                  await prefs.setBool('sound_enabled', _soundEnabled);
-                },
-              ),
-              IconButton(
-                tooltip: 'وضع التركيز الكامل',
-                icon: const Icon(Icons.fullscreen),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => _FullscreenTasbihPage(
-                        dhikrText: currentText,
-                        initialCount: currentCount,
-                        onTapIncrement: _incrementCount,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
+        );
+      },
     );
 
     if (_tapAnywhere) {
