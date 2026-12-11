@@ -1,5 +1,39 @@
+class DuaItem {
+  final String id;
+  final String title;
+  final String text;
+  final String category;
+  final bool isCustom;
+
+  const DuaItem({
+    this.id = '',
+    this.title = '',
+    this.text = '',
+    this.category = 'عام',
+    this.isCustom = false,
+  });
+
+  factory DuaItem.fromJson(Map<String, dynamic> json) {
+    return DuaItem(
+      id: (json['id'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      text: (json['text'] ?? '').toString(),
+      category: (json['category'] ?? 'عام').toString(),
+      isCustom: json['isCustom'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'text': text,
+        'category': category,
+        'isCustom': isCustom,
+      };
+}
+
 class AppData {
-  static const List> defaultDhikrs = [
+  static const List<dynamic> defaultDhikrs = [
     {'text': 'سبحان الله', 'target': 33},
     {'text': 'الحمد لله', 'target': 33},
     {'text': 'الله أكبر', 'target': 33},
@@ -10,7 +44,7 @@ class AppData {
     {'text': 'لا حول ولا قوة إلا بالله', 'target': 33},
   ];
 
-  static const List> morningAdhkar = [
+  static const List<dynamic> morningAdhkar = [
     {
       'text': 'أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.',
       'count': 1,
@@ -48,7 +82,7 @@ class AppData {
     },
   ];
 
-  static const List> eveningAdhkar = [
+  static const List<dynamic> eveningAdhkar = [
     {
       'text': 'أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.',
       'count': 1,
@@ -81,7 +115,7 @@ class AppData {
     },
   ];
 
-  static const List> sleepAdhkar = [
+  static const List<dynamic> sleepAdhkar = [
     {
       'text': 'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا.',
       'count': 1,
@@ -109,7 +143,7 @@ class AppData {
     },
   ];
 
-  static const List> wakeupAdhkar = [
+  static const List<dynamic> wakeupAdhkar = [
     {
       'text': 'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ.',
       'count': 1,
@@ -127,7 +161,7 @@ class AppData {
     },
   ];
 
-  static const List> afterPrayerAdhkar = [
+  static const List<dynamic> afterPrayerAdhkar = [
     {
       'text': 'أَسْتَغْفِرُ اللَّهَ (ثلاثاً)، اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ.',
       'count': 1,
@@ -155,36 +189,42 @@ class AppData {
     },
   ];
 
-  static const List> defaultDuas = [
-    {
-      'title': 'دعاء جامع للخير',
-      'text': 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ.',
-      'category': 'قرآنية',
-    },
-    {
-      'title': 'دعاء تفريج الهم',
-      'text': 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ، وَغَلَبَةِ الرِّجَالِ.',
-      'category': 'نبوية',
-    },
-    {
-      'title': 'دعاء تيسير الأمور',
-      'text': 'اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلًا، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلًا.',
-      'category': 'نبوية',
-    },
-    {
-      'title': 'دعاء الرزق الحلال',
-      'text': 'اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ.',
-      'category': 'نبوية',
-    },
-    {
-      'title': 'دعاء الوالدين',
-      'text': 'رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا.',
-      'category': 'قرآنية',
-    },
-    {
-      'title': 'دعاء الثبات على الدين',
-      'text': 'يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ.',
-      'category': 'نبوية',
-    },
+  static const List<DuaItem> defaultDuas = [
+    DuaItem(
+      id: 'd1',
+      title: 'دعاء جامع للخير',
+      text: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ.',
+      category: 'قرآنية',
+    ),
+    DuaItem(
+      id: 'd2',
+      title: 'دعاء تفريج الهم',
+      text: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ، وَغَلَبَةِ الرِّجَالِ.',
+      category: 'نبوية',
+    ),
+    DuaItem(
+      id: 'd3',
+      title: 'دعاء تيسير الأمور',
+      text: 'اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلًا، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلًا.',
+      category: 'نبوية',
+    ),
+    DuaItem(
+      id: 'd4',
+      title: 'دعاء الرزق الحلال',
+      text: 'اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ.',
+      category: 'نبوية',
+    ),
+    DuaItem(
+      id: 'd5',
+      title: 'دعاء الوالدين',
+      text: 'رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا.',
+      category: 'قرآنية',
+    ),
+    DuaItem(
+      id: 'd6',
+      title: 'دعاء الثبات على الدين',
+      text: 'يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ.',
+      category: 'نبوية',
+    ),
   ];
 }
