@@ -1,53 +1,26 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-
-    <!-- الخلفية الزمردية -->
-    <path
-        android:fillColor="#064E3B"
-        android:pathData="M0,0 h108 v108 h-108 z" />
-
-    <!-- هالة دائرية ناعمة في المنتصف -->
-    <path
-        android:fillColor="#059669"
-        android:fillAlpha="0.35"
-        android:pathData="M54,28 a26,26 0 1,0 0,52 a26,26 0 1,0 0,-52 Z" />
-
-    <!-- النجمة الإسلامية الذهبية -->
-    <path
-        android:strokeColor="#FBBF24"
-        android:strokeWidth="2.2"
-        android:pathData="M42,42 L66,42 L66,66 L42,66 Z" />
-    <path
-        android:strokeColor="#FBBF24"
-        android:strokeWidth="2.2"
-        android:pathData="M54,37 L71,54 L54,71 L37,54 Z" />
-
-    <!-- الهلال الذهبي -->
-    <path
-        android:fillColor="#FDE68A"
-        android:pathData="M57,46 A8.5,8.5 0 1,0 57,62 A6.8,6.8 0 1,1 57,46 Z" />
-
-    <!-- حبات المسبحة الذهبية + الشرابة -->
-    <path
-        android:fillColor="#FBBF24"
-        android:pathData="M54,18 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z
-                          M81.7,34 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z
-                          M81.7,66 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z
-                          M54,81 a5,5 0 1,0 0,10 a5,5 0 1,0 0,-10 Z
-                          M26.3,66 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z
-                          M26.3,34 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z
-                          M52,92 L56,92 L57.5,99 L50.5,99 Z" />
-
-    <!-- حبات المسبحة الخضراء -->
-    <path
-        android:fillColor="#34D399"
-        android:pathData="M70,22.3 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z
-                          M86,50 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z
-                          M70,77.7 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z
-                          M38,77.7 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z
-                          M22,50 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z
-                          M38,22.3 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z" />
-</vector>
+          cat << 'EOF' > android/app/src/main/res/drawable/ic_launcher_fg.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <circle cx="54" cy="18" r="2.8" android:fillColor="#EADEDA"/>
+              <circle cx="79" cy="29" r="2.8" android:fillColor="#EADEDA"/>
+              <circle cx="90" cy="54" r="2.8" android:fillColor="#EADEDA"/>
+              <circle cx="79" cy="79" r="2.8" android:fillColor="#EADEDA"/>
+              <circle cx="54" cy="90" r="2.8" android:fillColor="#EADEDA"/>
+              <circle cx="29" cy="79" r="2.8" android:fillColor="#EADEDA"/>
+              <circle cx="18" cy="54" r="2.8" android:fillColor="#EADEDA"/>
+              <circle cx="29" cy="29" r="2.8" android:fillColor="#EADEDA"/>
+              <group android:pivotX="54" android:pivotY="54" android:rotation="0">
+                  <path android:strokeColor="#C59B6D" android:strokeWidth="2.5"
+                      android:pathData="M34,34 L74,34 L74,74 L34,74 Z"/>
+              </group>
+              <group android:pivotX="54" android:pivotY="54" android:rotation="45">
+                  <path android:strokeColor="#C59B6D" android:strokeWidth="2.5"
+                      android:pathData="M34,34 L74,34 L74,74 L34,74 Z"/>
+              </group>
+              <path android:fillColor="#EADEDA"
+                  android:pathData="M56,40 A14,14 0 1,0 68,61 A11,11 0 1,1 56,40 Z"/>
+          </vector>
+          EOF
