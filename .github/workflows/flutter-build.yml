@@ -71,12 +71,18 @@ jobs:
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-              <path
-                  android:fillColor="#C59B6D"
-                  android:pathData="M54,22 L61,43 L83,43 L65,56 L72,77 L54,64 L36,77 L43,56 L25,43 L47,43 Z"/>
-              <path
-                  android:fillColor="#EADEDA"
-                  android:pathData="M54,32 A22,22 0 1,0 74,64 A17,17 0 1,1 54,32 Z"/>
+              <path android:fillColor="#EADEDA"
+                  android:pathData="M51.5,18 A2.5,2.5 0 1,0 56.5,18 A2.5,2.5 0 1,0 51.5,18 Z M76.5,29 A2.5,2.5 0 1,0 81.5,29 A2.5,2.5 0 1,0 76.5,29 Z M87.5,54 A2.5,2.5 0 1,0 92.5,54 A2.5,2.5 0 1,0 87.5,54 Z M76.5,79 A2.5,2.5 0 1,0 81.5,79 A2.5,2.5 0 1,0 76.5,79 Z M51.5,90 A2.5,2.5 0 1,0 56.5,90 A2.5,2.5 0 1,0 51.5,90 Z M26.5,79 A2.5,2.5 0 1,0 31.5,79 A2.5,2.5 0 1,0 26.5,79 Z M15.5,54 A2.5,2.5 0 1,0 20.5,54 A2.5,2.5 0 1,0 15.5,54 Z M26.5,29 A2.5,2.5 0 1,0 31.5,29 A2.5,2.5 0 1,0 26.5,29 Z"/>
+              <group android:pivotX="54" android:pivotY="54" android:rotation="0">
+                  <path android:strokeColor="#C59B6D" android:strokeWidth="2.5"
+                      android:pathData="M34,34 L74,34 L74,74 L34,74 Z"/>
+              </group>
+              <group android:pivotX="54" android:pivotY="54" android:rotation="45">
+                  <path android:strokeColor="#C59B6D" android:strokeWidth="2.5"
+                      android:pathData="M34,34 L74,34 L74,74 L34,74 Z"/>
+              </group>
+              <path android:fillColor="#EADEDA"
+                  android:pathData="M56,40 A14,14 0 1,0 68,61 A11,11 0 1,1 56,40 Z"/>
           </vector>
           EOF
 
@@ -97,6 +103,7 @@ jobs:
           if os.path.exists(manifest_path):
               with open(manifest_path, "r") as f:
                   m = f.read()
+              m = re.sub(r'android:label="[^"]*"', 'android:label="المسبحة الإلكترونية"', m)
               if "POST_NOTIFICATIONS" not in m:
                   m = m.replace(
                       "<application",
